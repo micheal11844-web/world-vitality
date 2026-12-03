@@ -9,7 +9,7 @@ import {
 } from "@world-vitality/hazard-feeds";
 import { useI18n } from "../../lib/i18n/i18n-provider";
 import { floodPlace } from "./globe-flood-place";
-import type { GlobeSelection } from "./globe-types";
+import { fireHasCamera, type GlobeSelection } from "./globe-types";
 
 /** How many heat detections the list shows (a day can bring thousands; the strongest come first). */
 export const EVENT_LIST_MAX_FIRES = 15;
@@ -101,14 +101,22 @@ export function GlobeEventList({
                   <button
                     type="button"
                     data-testid="globe-list-fire"
+                    data-has-camera={fireHasCamera(fire) ? "true" : undefined}
                     onClick={open({ kind: "fire", id: fire.id })}
                     style={buttonStyle}
                   >
-                    {t("globe.list.fire", {
-                      latitude: fire.latitude.toFixed(2),
-                      longitude: fire.longitude.toFixed(2),
-                      count: fire.count,
-                    })}
+                    {fireHasCamera(fire)
+                      ? t("globe.list.fireWithCamera", {
+                          latitude: fire.latitude.toFixed(2),
+                          longitude: fire.longitude.toFixed(2),
+                          count: fire.count,
+                          cameras: fire.nearby.length,
+                        })
+                      : t("globe.list.fire", {
+                          latitude: fire.latitude.toFixed(2),
+                          longitude: fire.longitude.toFixed(2),
+                          count: fire.count,
+                        })}
                   </button>
                 </li>
               ))}

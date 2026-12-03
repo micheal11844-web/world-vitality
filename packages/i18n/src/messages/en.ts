@@ -1319,6 +1319,8 @@ export const en = {
   "globe.list.fires": "Satellite heat detections, strongest first",
   "globe.list.fire":
     "Near {latitude}, {longitude}: {count, plural, one {# detection} other {# detections}}",
+  "globe.list.fireWithCamera":
+    "Near {latitude}, {longitude}: {count, plural, one {# detection} other {# detections}}, {cameras, plural, one {# camera nearby} other {# cameras nearby}}",
   "globe.empty.title": "No locations to show",
   "globe.empty.body":
     "Nothing you have access to across Agriculture, Insurance, or Government & NGOs has a location yet.",
@@ -1354,8 +1356,11 @@ export const en = {
   "globe.watch.failed": "Fire detections and cameras could not be loaded right now.",
   "globe.legend.fire": "Satellite heat detection",
   "globe.legend.camera": "Public camera",
+  "globe.legend.fireWithCamera": "Heat detection with a public camera nearby",
   "globe.marker.fire": "Satellite heat detection at {latitude}, {longitude}",
   "globe.marker.camera": "Public camera: {name}",
+  "globe.marker.fireWithCamera":
+    "Satellite heat detection at {latitude}, {longitude}, with {cameras, plural, one {# public camera} other {# public cameras}} nearby",
   "globe.panel.label": "Details",
   "globe.panel.close": "Close",
   "globe.panel.back": "Back to the heat detection",

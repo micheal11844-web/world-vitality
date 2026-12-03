@@ -1,3 +1,7 @@
+import {
+  globeFireWithCameraRing,
+  globeMarkerColors,
+} from "@world-vitality/design-tokens/globe-markers";
 import type { FloodAlert, GlobeFire, GlobeFlood, PublicCamera } from "@world-vitality/hazard-feeds";
 
 export type { FloodAlert, GlobeFire, GlobeFlood, PublicCamera };
@@ -44,11 +48,37 @@ export type GlobeSelection =
   /** `fromFireId` is set when the camera was opened from a fire's "cameras nearby" list. */
   | { kind: "camera"; id: string; fromFireId?: string };
 
-/** Marker colours for the layers drawn from the live fire, flood and camera feeds. */
-export const FIRE_COLOR = "#e8501a";
-export const FLOOD_COLOR = "#2f7fe6";
-export const CAMERA_COLOR = "#17b3a3";
-export const SELECTED_COLOR = "#ffd23f";
+/**
+ * Marker colours for the layers drawn from the live fire, flood and camera feeds. The values
+ * live in `@world-vitality/design-tokens` (with a test that they stay apart for the common kinds
+ * of colour blindness):
+ *
+ * - `FIRE_COLOR`: a satellite heat detection with no public camera near it.
+ * - `FIRE_WITH_CAMERA_COLOR`: a heat detection with at least one public camera within
+ *   `NEARBY_CAMERA_RADIUS_KM`, so its details can show a picture. It also gets a ring (see
+ *   `FIRE_WITH_CAMERA_RING`), so the difference never rests on colour alone.
+ * - `CAMERA_COLOR`: a public camera itself.
+ */
+export const FIRE_COLOR: string = globeMarkerColors.fire;
+export const FIRE_WITH_CAMERA_COLOR: string = globeMarkerColors.fireWithCamera;
+export const FLOOD_COLOR: string = globeMarkerColors.flood;
+export const CAMERA_COLOR: string = globeMarkerColors.camera;
+export const SELECTED_COLOR: string = globeMarkerColors.selected;
+
+/** The faint ring drawn around a heat detection that has a camera nearby (a shape cue as well as a colour). */
+export const FIRE_WITH_CAMERA_RING: string = globeFireWithCameraRing;
+/** How many pixels wider than the dot the ring is (on each side). */
+export const FIRE_WITH_CAMERA_RING_EXTRA_PX = 5;
+
+/** Whether a heat detection has at least one public camera within range (so the details can show a picture). */
+export function fireHasCamera(fire: Pick<GlobeFire, "nearby">): boolean {
+  return fire.nearby.length > 0;
+}
+
+/** The marker colour for a heat detection: purple when a public camera is near it, the usual orange-red when not. */
+export function fireMarkerColor(fire: Pick<GlobeFire, "nearby">): string {
+  return fireHasCamera(fire) ? FIRE_WITH_CAMERA_COLOR : FIRE_COLOR;
+}
 
 /** Marker diameter in pixels for a fire area: bigger where more detections were folded together. */
 export function fireMarkerSize(count: number): number {

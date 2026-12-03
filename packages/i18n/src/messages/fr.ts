@@ -1370,6 +1370,8 @@ export const fr: Messages = {
   "globe.list.fires": "Détections de chaleur par satellite, les plus fortes d’abord",
   "globe.list.fire":
     "Près de {latitude}, {longitude} : {count, plural, one {# détection} other {# détections}}",
+  "globe.list.fireWithCamera":
+    "Près de {latitude}, {longitude} : {count, plural, one {# détection} other {# détections}}, {cameras, plural, one {# caméra à proximité} other {# caméras à proximité}}",
   "globe.empty.title": "Aucun lieu à afficher",
   "globe.empty.body":
     "Rien de ce à quoi vous avez accès dans Agriculture, Assurance ou Gouvernement et ONG n’a encore de lieu.",
@@ -1408,8 +1410,11 @@ export const fr: Messages = {
     "Les détections d’incendie et les caméras n’ont pas pu être chargées pour le moment.",
   "globe.legend.fire": "Détection de chaleur par satellite",
   "globe.legend.camera": "Caméra publique",
+  "globe.legend.fireWithCamera": "Détection de chaleur avec une caméra publique à proximité",
   "globe.marker.fire": "Détection de chaleur par satellite à {latitude}, {longitude}",
   "globe.marker.camera": "Caméra publique : {name}",
+  "globe.marker.fireWithCamera":
+    "Détection de chaleur par satellite à {latitude}, {longitude}, avec {cameras, plural, one {# caméra publique} other {# caméras publiques}} à proximité",
   "globe.panel.label": "Détails",
   "globe.panel.close": "Fermer",
   "globe.panel.back": "Retour à la détection de chaleur",

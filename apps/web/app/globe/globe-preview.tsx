@@ -4,9 +4,12 @@ import { useI18n } from "../../lib/i18n/i18n-provider";
 import { floodPlace } from "./globe-flood-place";
 import {
   CAMERA_COLOR,
-  FIRE_COLOR,
+  FIRE_WITH_CAMERA_RING,
+  FIRE_WITH_CAMERA_RING_EXTRA_PX,
   FLOOD_COLOR,
   SELECTED_COLOR,
+  fireHasCamera,
+  fireMarkerColor,
   fireMarkerSize,
   floodMarkerSize,
   pinColor,
@@ -68,6 +71,7 @@ export function GlobePreview({
     size: number,
     color: string,
     label: string,
+    ring = false,
   ) => {
     const selected = isSelected(kind, id);
     const px = selected ? size + 6 : size;
@@ -81,6 +85,8 @@ export function GlobePreview({
         title={label}
         aria-label={label}
         aria-pressed={selected}
+        data-marker-kind={kind}
+        data-has-camera={ring ? "true" : undefined}
         onClick={() => onSelect?.({ kind, id })}
         style={{
           position: "absolute",
@@ -95,6 +101,11 @@ export function GlobePreview({
           borderRadius: "50%",
           background: selected ? SELECTED_COLOR : color,
           border: `${selected ? 3 : 1.5}px solid #fff`,
+          // A heat detection with a camera nearby also gets a faint ring, so it is told apart by
+          // shape as well as colour.
+          boxShadow: ring
+            ? `0 0 0 ${FIRE_WITH_CAMERA_RING_EXTRA_PX}px ${FIRE_WITH_CAMERA_RING}`
+            : undefined,
           boxSizing: "border-box",
           zIndex: selected ? 2 : 1,
         }}
@@ -191,11 +202,18 @@ export function GlobePreview({
             fire.latitude,
             fire.longitude,
             fireMarkerSize(fire.count),
-            FIRE_COLOR,
-            t("globe.marker.fire", {
-              latitude: fire.latitude.toFixed(2),
-              longitude: fire.longitude.toFixed(2),
-            }),
+            fireMarkerColor(fire),
+            fireHasCamera(fire)
+              ? t("globe.marker.fireWithCamera", {
+                  latitude: fire.latitude.toFixed(2),
+                  longitude: fire.longitude.toFixed(2),
+                  cameras: fire.nearby.length,
+                })
+              : t("globe.marker.fire", {
+                  latitude: fire.latitude.toFixed(2),
+                  longitude: fire.longitude.toFixed(2),
+                }),
+            fireHasCamera(fire),
           ),
         )}
       </div>

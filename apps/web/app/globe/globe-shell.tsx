@@ -35,7 +35,11 @@ import { hasWebGL, loadCesium } from "./globe-loader";
 import {
   CAMERA_COLOR,
   FIRE_COLOR,
+  FIRE_WITH_CAMERA_COLOR,
+  FIRE_WITH_CAMERA_RING,
+  FIRE_WITH_CAMERA_RING_EXTRA_PX,
   FLOOD_COLOR,
+  fireHasCamera,
   type GlobeFire,
   type GlobeFlood,
   type GlobePin,
@@ -490,6 +494,14 @@ export function GlobeShell({
           }}
         >
           <LegendDot color={FIRE_COLOR} label={t("globe.legend.fire")} />
+          {fires.some(fireHasCamera) && (
+            <LegendDot
+              color={FIRE_WITH_CAMERA_COLOR}
+              ring
+              label={t("globe.legend.fireWithCamera")}
+              testId="globe-legend-fire-with-camera"
+            />
+          )}
           {floods.length > 0 && <LegendDot color={FLOOD_COLOR} label={t("globe.legend.flood")} />}
           <LegendDot color={CAMERA_COLOR} label={t("globe.legend.camera")} />
           <a
@@ -540,7 +552,10 @@ export function GlobeShell({
           style={{
             position: "relative",
             flex: 1,
-            minHeight: 0,
+            // On the normal page the map keeps a usable height when the lines above it grow (the
+            // events list opened on a phone); the page then scrolls instead of the map shrinking
+            // to nothing. In full view it simply fills the window.
+            minHeight: immersive ? 0 : "min(55vh, 320px)",
             borderRadius: immersive ? 0 : "var(--wv-radius-md)",
             overflow: "hidden",
             background: "#050b16",
@@ -693,18 +708,36 @@ export function GlobeShell({
   );
 }
 
-function LegendDot({ color, label }: { color: string; label: string }) {
+function LegendDot({
+  color,
+  label,
+  ring = false,
+  testId,
+}: {
+  color: string;
+  label: string;
+  /** The faint ring a heat detection with a camera nearby has on the map. */
+  ring?: boolean;
+  testId?: string;
+}) {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--wv-space-xs)" }}>
+    <span
+      data-testid={testId}
+      style={{ display: "inline-flex", alignItems: "center", gap: "var(--wv-space-xs)" }}
+    >
       <span
         aria-hidden="true"
         style={{
+          // Room for the ring, so the legend rows keep their spacing.
+          margin: ring ? FIRE_WITH_CAMERA_RING_EXTRA_PX / 2 : undefined,
           width: 10,
           height: 10,
           borderRadius: "50%",
           background: color,
           border: "1.5px solid #fff",
-          boxShadow: "0 0 0 1px var(--wv-border)",
+          boxShadow: ring
+            ? `0 0 0 ${FIRE_WITH_CAMERA_RING_EXTRA_PX}px ${FIRE_WITH_CAMERA_RING}`
+            : "0 0 0 1px var(--wv-border)",
           boxSizing: "border-box",
         }}
       />

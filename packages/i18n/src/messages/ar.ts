@@ -1298,6 +1298,8 @@ export const ar: Messages = {
   "globe.list.fires": "عمليات رصد الحرارة بالأقمار الصناعية، الأقوى أولًا",
   "globe.list.fire":
     "بالقرب من {latitude}، {longitude}: {count, plural, zero {لا عمليات رصد} one {عملية رصد واحدة} two {عمليتا رصد} few {# عمليات رصد} many {# عملية رصد} other {# عملية رصد}}",
+  "globe.list.fireWithCamera":
+    "بالقرب من {latitude}، {longitude}: {count, plural, zero {لا عمليات رصد} one {عملية رصد واحدة} two {عمليتا رصد} few {# عمليات رصد} many {# عملية رصد} other {# عملية رصد}}، الكاميرات العامة القريبة: {cameras}",
   "globe.empty.title": "لا توجد مواقع لعرضها",
   "globe.empty.body":
     "لا شيء يمكنك الوصول إليه في الزراعة أو التأمين أو الحكومة والمنظمات غير الحكومية له موقع بعد.",
@@ -1332,8 +1334,11 @@ export const ar: Messages = {
   "globe.watch.failed": "تعذّر تحميل رصد الحرائق والكاميرات الآن.",
   "globe.legend.fire": "رصد حرارة بالأقمار الصناعية",
   "globe.legend.camera": "كاميرا عامة",
+  "globe.legend.fireWithCamera": "رصد حرارة مع كاميرا عامة قريبة",
   "globe.marker.fire": "رصد حرارة بالأقمار الصناعية عند {latitude}، {longitude}",
   "globe.marker.camera": "كاميرا عامة: {name}",
+  "globe.marker.fireWithCamera":
+    "رصد حرارة بالأقمار الصناعية عند {latitude}، {longitude}. الكاميرات العامة القريبة: {cameras}",
   "globe.panel.label": "التفاصيل",
   "globe.panel.close": "إغلاق",
   "globe.panel.back": "العودة إلى رصد الحرارة",
