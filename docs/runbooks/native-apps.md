@@ -67,7 +67,10 @@ a new one: it replaces the files inside the old release with the new ones (and
 leaves its notes as they were). The downloads website picks the newest release by
 publish date, so a new version also becomes the one people are offered.
 Version history: 0.1.0 (first, Electron everywhere, about 116 MB Windows
-installer), 0.2.0 (Windows and Mac on Tauri).
+installer; published 7 Nov 2026), 0.2.0 (Windows and Mac on Tauri: Windows 1.3 MB,
+Mac 3.9 and 4.1 MB, Linux 126 MB and Android 3.4 MB as before; published 3 Dec 2026
+with "Run workflow" and Publish ticked, started by the assistant at the owner's
+request, run 47069166356).
 
 Watch the run on the Actions tab. When all four builds finish, the release
 appears on the Releases page with the files. If any one build fails,
