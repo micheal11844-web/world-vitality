@@ -1,9 +1,12 @@
 import type * as CesiumTypes from "cesium";
 import {
   CAMERA_COLOR,
-  FIRE_COLOR,
+  FIRE_WITH_CAMERA_RING,
+  FIRE_WITH_CAMERA_RING_EXTRA_PX,
   FLOOD_COLOR,
   SELECTED_COLOR,
+  fireHasCamera,
+  fireMarkerColor,
   fireMarkerSize,
   floodMarkerSize,
   type GlobeFire,
@@ -54,7 +57,11 @@ interface Entry {
  * (a point collection) instead of one `Entity` each: entities carry far more
  * per-item cost and would make the globe heavy to open and to turn.
  *
- * Cameras are added first, then floods, then fires, so a fire is drawn on top
+ * A heat detection with a public camera near it is purple (a plain one is orange-red) and
+ * has a faint ring around it. The rings are added first, so they sit under every dot, and
+ * they have no id, so a click never lands on one.
+ *
+ * Cameras are added next, then floods, then fires, so a fire is drawn on top
  * where they overlap. Marker ids are `fire:<id>` / `flood:<id>` / `camera:<id>`.
  */
 export function addMarkerLayer(
@@ -74,10 +81,20 @@ export function addMarkerLayer(
 ): MarkerLayer {
   const points = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
   const entries = new Map<string, Entry>();
-  const fireColor = Cesium.Color.fromCssColorString(FIRE_COLOR);
-  const cameraColor = Cesium.Color.fromCssColorString(CAMERA_COLOR);
-  const floodColor = Cesium.Color.fromCssColorString(FLOOD_COLOR);
-  const selectedColor = Cesium.Color.fromCssColorString(SELECTED_COLOR);
+  // One Cesium colour per CSS colour, shared by every marker of that colour.
+  const colorCache = new Map<string, CesiumTypes.Color>();
+  const colorOf = (css: string) => {
+    let color = colorCache.get(css);
+    if (!color) {
+      color = Cesium.Color.fromCssColorString(css);
+      colorCache.set(css, color);
+    }
+    return color;
+  };
+  const ringColor = colorOf(FIRE_WITH_CAMERA_RING);
+  const cameraColor = colorOf(CAMERA_COLOR);
+  const floodColor = colorOf(FLOOD_COLOR);
+  const selectedColor = colorOf(SELECTED_COLOR);
   // Far away, dots shrink so thousands of them do not smear into one patch.
   const scale = new Cesium.NearFarScalar(1_500_000, 1, 15_000_000, 0.55);
 
@@ -101,6 +118,17 @@ export function addMarkerLayer(
     entries.set(id, { point, baseSize: size, baseColor: color, latitude, longitude, height });
   };
 
+  for (const fire of fires) {
+    if (!fireHasCamera(fire)) continue;
+    // A ring, not a dot: no id (never picked), no outline, wider than the dot it sits behind.
+    points.add({
+      position: Cesium.Cartesian3.fromDegrees(fire.longitude, fire.latitude),
+      pixelSize: fireMarkerSize(fire.count) + 2 * FIRE_WITH_CAMERA_RING_EXTRA_PX,
+      color: ringColor,
+      outlineWidth: 0,
+      scaleByDistance: scale,
+    });
+  }
   for (const camera of cameras) {
     add(
       `camera:${camera.id}`,
@@ -127,7 +155,7 @@ export function addMarkerLayer(
       fire.latitude,
       fire.longitude,
       fireMarkerSize(fire.count),
-      fireColor,
+      colorOf(fireMarkerColor(fire)),
       FIRE_FLY_HEIGHT_M,
     );
   }

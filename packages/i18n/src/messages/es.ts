@@ -1348,6 +1348,8 @@ export const es: Messages = {
   "globe.list.fires": "Detecciones de calor por satélite, de mayor a menor",
   "globe.list.fire":
     "Cerca de {latitude}, {longitude}: {count, plural, one {# detección} other {# detecciones}}",
+  "globe.list.fireWithCamera":
+    "Cerca de {latitude}, {longitude}: {count, plural, one {# detección} other {# detecciones}}, {cameras, plural, one {# cámara cerca} other {# cámaras cerca}}",
   "globe.empty.title": "No hay ubicaciones que mostrar",
   "globe.empty.body":
     "Nada a lo que tienes acceso en Agricultura, Seguros o Gobierno y ONG tiene todavía una ubicación.",
@@ -1385,8 +1387,11 @@ export const es: Messages = {
   "globe.watch.failed": "No se pudieron cargar ahora las detecciones de incendios ni las cámaras.",
   "globe.legend.fire": "Detección de calor por satélite",
   "globe.legend.camera": "Cámara pública",
+  "globe.legend.fireWithCamera": "Detección de calor con una cámara pública cerca",
   "globe.marker.fire": "Detección de calor por satélite en {latitude}, {longitude}",
   "globe.marker.camera": "Cámara pública: {name}",
+  "globe.marker.fireWithCamera":
+    "Detección de calor por satélite en {latitude}, {longitude}, con {cameras, plural, one {# cámara pública} other {# cámaras públicas}} cerca",
   "globe.panel.label": "Detalles",
   "globe.panel.close": "Cerrar",
   "globe.panel.back": "Volver a la detección de calor",

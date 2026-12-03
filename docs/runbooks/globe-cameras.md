@@ -5,16 +5,23 @@ and how to tell when a source has changed. Decision #027 explains why it exists.
 
 ## What a person sees
 
-Open **View the Globe**. Three kinds of dot join the map after the page is already on screen:
+Open **View the Globe**. Four kinds of dot join the map after the page is already on screen
+(the legend card says which is which; a purple entry appears only when some heat detection has a
+camera near it):
 
-- **Orange: satellite heat detections** from the whole world for the last day
+- **Orange-red: satellite heat detections** from the whole world for the last day
   (NASA FIRMS, VIIRS near-real-time). Nearby detections are folded into one dot
   (about 11 km squares). Low-confidence detections are dropped. At most 2,500
   dots are shown; the page says "Showing the strongest N of M" when it cuts.
   Dots that have a public camera within 25 km are always kept.
+- **Purple, with a faint ring: a heat detection that has a public camera within 25 km** (v138).
+  Same dot, same size, same panel; the colour and the ring tell you at a glance that its panel
+  will show a picture. A plain orange-red dot has no camera in range. The ring is there so the
+  difference is not colour alone (it also helps with colour blindness).
 - **Blue: flood events** from GDACS, the UN and European Commission's disaster alert system (model estimates of large floods, not ground reports; see "Flood events" below).
-- **Teal: public cameras** from six agencies (below), thinned to one per ~5 km
-  square and at most 600 per agency so the map stays readable.
+- **Bright mint: public cameras** from six agencies (below), thinned to one per ~5 km
+  square and at most 600 per agency so the map stays readable. They are still pictures, not
+  live video (see "Why a camera shows a picture and not video").
 
 The 3D globe also shows **place names**: country names from the whole-Earth view (the
 biggest first) and city names as you come closer, so a dot is never on a blank map. Country
@@ -253,7 +260,14 @@ The build environment has no access to these agencies' servers, so:
   (`img-src` for `/globe`), plus tests. The CSP test fails until all agree.
 - Change how many fires are shown: `DEFAULT_MAX_FIRES` in `fire-watch.ts`.
 - Change the satellites read: `SOURCES` in `apps/web/lib/global-fires.ts` (FIRMS source names).
-- Change the search radius for "cameras nearby": `NEARBY_CAMERA_RADIUS_KM`.
+- Change the search radius for "cameras nearby": `NEARBY_CAMERA_RADIUS_KM`. It also decides which
+  heat detections are purple (`fireHasCamera` in `apps/web/app/globe/globe-types.ts`).
+- Change a marker colour: `globeMarkerColors` in `packages/design-tokens/src/globe-markers.ts`
+  (the ring is `globeFireWithCameraRing`, the same purple made see-through; its size is
+  `FIRE_WITH_CAMERA_RING_EXTRA_PX`). `pnpm test` checks that no two marker colours get close
+  for normal vision, red-green or blue-yellow colour blindness, so a weak choice fails the
+  test. The words are `globe.legend.fireWithCamera`, `globe.marker.fireWithCamera` and
+  `globe.list.fireWithCamera` in the five catalogs.
 - Change which place names appear, or from how far: `COUNTRY_VISIBLE_M` and `CITY_VISIBLE_M` in
   `packages/hazard-feeds/src/places.ts`. The names themselves are `places-data.ts`, generated
   once from Natural Earth (`ne_110m_admin_0_countries` label points; `ne_50m_populated_places_simple`

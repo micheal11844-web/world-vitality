@@ -186,6 +186,50 @@ async function runVariant(browser, variant, ok) {
     floodLabels.every((l) => /·/.test(l) && l.trim().length > 8),
     JSON.stringify(floodLabels),
   );
+  // A heat detection with a public camera near it is told apart from a plain one: in the list
+  // (the mock data has Los Angeles with cameras within range and Nigeria with none), and by the
+  // purple entry in the legend.
+  const withCameraBtns = list.locator('[data-testid="globe-list-fire"][data-has-camera="true"]');
+  const plainFireBtns = list.locator('[data-testid="globe-list-fire"]:not([data-has-camera])');
+  const nWithCamera = await withCameraBtns.count();
+  const nPlain = await plainFireBtns.count();
+  check(
+    `the list tells heat detections with a camera nearby (${nWithCamera}) from plain ones (${nPlain})`,
+    nWithCamera >= 1 && nPlain >= 1,
+  );
+  const withCameraText = (await withCameraBtns.first().innerText()).trim();
+  const plainText = (await plainFireBtns.first().innerText()).trim();
+  const cameraWord = /camera|cámara|caméra|câmara|كاميرا/i;
+  check(
+    "a heat detection with a camera says so in its button; a plain one does not",
+    cameraWord.test(withCameraText) && !cameraWord.test(plainText),
+    `${withCameraText} | ${plainText}`,
+  );
+  const legendEntry = byId("globe-legend-fire-with-camera");
+  check(
+    "the legend has an entry for heat detection with a camera nearby",
+    await legendEntry.isVisible(),
+  );
+  const swatch = await legendEntry.evaluate((el) => {
+    const dot = el.querySelector("[aria-hidden=true]");
+    const s = dot ? getComputedStyle(dot) : null;
+    return s ? { background: s.backgroundColor, shadow: s.boxShadow } : null;
+  });
+  check(
+    "its swatch is purple with a ring",
+    swatch !== null &&
+      swatch.background === "rgb(124, 31, 255)" &&
+      /rgba\(124, 31, 255, 0\.35\)/.test(swatch.shadow),
+    JSON.stringify(swatch),
+  );
+  const plainSwatch = await byId("globe-full-info-card")
+    .locator("span[aria-hidden=true]")
+    .evaluateAll((dots) => dots.map((d) => getComputedStyle(d).backgroundColor));
+  check(
+    "the legend keeps the plain heat colour, and the camera dot has its own colour",
+    plainSwatch.includes("rgb(232, 80, 26)") && plainSwatch.includes("rgb(77, 255, 201)"),
+    JSON.stringify(plainSwatch),
+  );
   const firstFire = (await fireBtns.first().innerText()).trim();
   check("a heat button names the position and the detections", /\d/.test(firstFire), firstFire);
   const cardBox = await card.boundingBox();
@@ -274,6 +318,15 @@ async function runVariant(browser, variant, ok) {
     await pageList.isVisible(),
   );
   if ((await pageList.getAttribute("open")) === null) await pageList.locator("summary").click();
+  // Opening the list must not squeeze the map away on a short window: the page scrolls instead.
+  const mapHeight = await page.evaluate(() => {
+    const root = document.querySelector('[data-testid="globe-root"]');
+    return Math.round(root.lastElementChild.getBoundingClientRect().height);
+  });
+  check(
+    `with the list open the map keeps a usable height (${mapHeight}px)`,
+    mapHeight >= Math.min(300, Math.round(vp.height * 0.4)),
+  );
   await pageList.locator('[data-testid="globe-list-flood"]').first().click();
   await panel.waitFor({ timeout: 10000 });
   check("it opens the panel there too", await panel.isVisible());
