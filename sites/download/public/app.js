@@ -92,6 +92,40 @@
     if (meta) meta.textContent = text;
   }
 
+  /**
+   * The "how to check a download" examples name the real files of the newest version. Without a
+   * version (the plain page, or a release that lacks that file) they show a placeholder.
+   */
+  function setCommands(files) {
+    var examples = {
+      windows: function (name) {
+        return "Get-FileHash .\\" + name + " -Algorithm SHA256";
+      },
+      mac: function (name) {
+        return "shasum -a 256 " + name;
+      },
+      linux: function (name) {
+        return "sha256sum " + name;
+      },
+    };
+    var fallback = {
+      windows: "World-Vitality-Setup-<version>.exe",
+      mac: "World-Vitality-<version>-arm64.dmg",
+      linux: "World-Vitality-<version>.AppImage",
+    };
+    var chosen = files
+      ? {
+          windows: files.windows && files.windows.name,
+          mac: (files.macArm || files.macIntel || {}).name,
+          linux: files.linux && files.linux.name,
+        }
+      : {};
+    Object.keys(examples).forEach(function (key) {
+      var code = $('[data-command="' + key + '"]');
+      if (code) code.textContent = examples[key](chosen[key] || fallback[key]);
+    });
+  }
+
   function openGuides(platformId) {
     $all("#" + platformId + " details").forEach(function (details) {
       details.open = true;
@@ -114,6 +148,7 @@
     });
     $("#checksums-link").href = D.RELEASES_PAGE;
     $("#notes-link").href = D.RELEASES_PAGE;
+    setCommands(null);
   }
 
   // ---------- The visitor's own platform ----------
@@ -153,6 +188,7 @@
       }
     });
 
+    setCommands(info.files);
     if (info.files.checksums) $("#checksums-link").href = info.files.checksums.url;
     if (info.notesUrl) $("#notes-link").href = info.notesUrl;
 

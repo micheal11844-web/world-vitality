@@ -321,11 +321,21 @@
             </p>
             <dl class="commands">
               <dt>Windows (PowerShell)</dt>
-              <dd><code>Get-FileHash .\World-Vitality-Setup-0.1.0.exe -Algorithm SHA256</code></dd>
+              <dd>
+                <code data-command="windows"
+                  >Get-FileHash .\World-Vitality-Setup-&lt;version&gt;.exe -Algorithm SHA256</code
+                >
+              </dd>
               <dt>Mac</dt>
-              <dd><code>shasum -a 256 World-Vitality-0.1.0-arm64.dmg</code></dd>
+              <dd>
+                <code data-command="mac"
+                  >shasum -a 256 World-Vitality-&lt;version&gt;-arm64.dmg</code
+                >
+              </dd>
               <dt>Linux</dt>
-              <dd><code>sha256sum World-Vitality-0.1.0.AppImage</code></dd>
+              <dd>
+                <code data-command="linux">sha256sum World-Vitality-&lt;version&gt;.AppImage</code>
+              </dd>
             </dl>
             <p>Use the name of the file you downloaded.</p>
           </details>
