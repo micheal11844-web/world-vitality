@@ -1565,3 +1565,48 @@ of `docs/runbooks/native-apps.md`.
 **Revisit when:** the owner's test finds something Electron did that Tauri cannot; a certificate for signing exists
 (the Tauri job needs the matching settings); a mid-session offline page is wanted on Windows and Mac. **Rollback:** re-add the
 Windows and Mac entries to the `desktop` job's matrix and delete the `desktop-tauri` job.
+
+## Decision #040 — The Windows and Mac app updates itself (signed updates through the website)
+
+**Date:** 2026-12-04. **Status:** built on the branch `desktop-self-update`; becomes live with the first published app version
+that includes it (0.3.0), which people must install by hand once. Needs two GitHub secrets from the owner before a release
+can carry update files.
+
+**Context:** Until now a new app version meant a new release and everyone downloading it again. The owner asked for the app
+to update itself. The Windows and Mac installers are small (about 1 to 4 MB) and the site itself already updates without
+any download, so what needs updating is rare, but a fix to the window itself (a rule, the offline page, a new permission-free
+feature) still has to reach people.
+
+**Decision:** Use Tauri's updater plugin, driven from Rust only. The app asks `/api/app-update/<target>/<arch>/<version>` on
+the website; the website reads the repository's GitHub releases (not GitHub's "latest" address, which skips pre-releases, and
+every 0.x release is one) and answers from the newest non-draft `native-v<x.y.z>` release's `latest.json`, remembered for ten
+minutes. The workflow signs the update files with a private key held in GitHub's secrets; the app has the matching public
+key built in and refuses anything whose signature does not match. The person is always asked ("Install and restart" or
+"Later"); "Later" is remembered until the next start. The first check comes 30 seconds after start so starting is never
+slowed down, then every six hours.
+
+**Safety choices:** (1) The signature, not the address, is the protection; a wrong address, a hijacked website or a bad
+release cannot install anything. (2) The route still only repeats addresses that are plain files of this repository's release
+for that version (checked on the parsed address, so `../` tricks fail) and drops the rest. (3) No page gets any way to call
+the updater: it is Rust code, no permissions or commands are added (this keeps Decision #039's rule). (4) A build without
+the key still works: the workflow switches off update files with `tauri.no-updater.conf.json`, prints a warning, and
+a build **with** the key fails loudly if the update files are missing. (5) A local test copy of the site over plain `http`
+is never asked about updates.
+
+**Alternatives considered:** _point the app at GitHub's `/releases/latest/download/latest.json`_ (simplest, but it skips
+pre-releases, so no 0.x version would ever be offered); _a notice only ("a new version exists, open the downloads page")_
+(no key to look after, but people still repeat the whole download and install, and many would not); _install without
+asking_ (rejected: an app that replaces itself silently is a surprise, and "Later" costs nothing);
+_electron-updater style per-OS feeds_ (the Linux app stays on Electron and is out of scope).
+
+**Costs and limits:** one key to look after: if the private key or its password is lost, installed apps can never be updated
+again and people must download a new installer once; if it leaks, rotate it at once (the runbook says how). Windows and Mac
+installers are still not signed by a certificate the operating system knows, so the first install keeps its warning; the
+updater replaces files without that warning because the app itself downloaded them. The Linux and Android apps do not update
+themselves (the phone needs the permanent Android key first).
+
+**Not yet known:** the real download, signature check and restart on a real Windows PC and Mac (needs two published
+versions). **Revisit when:** a code-signing certificate exists (the updater then also benefits); the owner wants updates for
+Android through Google Play; a version must be forced (the route could add a minimum version). **Rollback:** delete
+`latest.json` from the release (apps are offered nothing), or remove the `tauri-plugin-updater` plugin and the update settings
+and publish a new version.

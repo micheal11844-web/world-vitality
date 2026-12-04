@@ -34,6 +34,12 @@ native/tauri/
   its size, position and whether it was maximised.
 - The site gets **no way to call into the app**: no commands are registered and
   no permissions are granted to it.
+- **Updates itself** (from 0.3.0): about 30 seconds after start and every six
+  hours it asks the website whether a newer signed version exists and, only if
+  the person says "Install and restart", installs it. The check is Rust code in
+  `src/main.rs`; the site cannot start or answer it. The public key it trusts is
+  in `tauri.conf.json`; the private key is a GitHub secret. Setup, how to try it
+  and how to pull back a bad update: `docs/runbooks/native-apps.md`, "Self-update".
 - **Different from the Electron app:**
   - Downloads (the CSV and lesson-plan exports) save to the Downloads folder
     without a Save As window, and a message says where.
@@ -61,6 +67,10 @@ npm install
 npx tauri dev            # opens the app; WV_APP_URL=http://localhost:3000 to use a local copy of the site
 npx tauri build          # installer under src-tauri/target/release/bundle/
 ```
+
+`tauri build` also tries to sign the update files, so it asks for the private
+key (`TAURI_SIGNING_PRIVATE_KEY`, and `..._PASSWORD`). For a local build without
+it, add `--config src-tauri/tauri.no-updater.conf.json`.
 
 The rules alone (any system, nothing else to install):
 

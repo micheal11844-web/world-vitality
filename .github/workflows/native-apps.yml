@@ -59,6 +59,8 @@ jobs:
         run: node --test native/desktop/test/navigation.test.cjs
       - name: Phone app tests
         run: node --test native/mobile/test/config.test.cjs
+      - name: Update list tests (Windows and Mac self-update)
+        run: node --test native/tauri/test/make-update-manifest.test.cjs
       - name: Windows and Mac app rules (Rust)
         working-directory: native/tauri/src-tauri
         run: cargo test --locked -p world-vitality-policy
@@ -179,6 +181,11 @@ jobs:
         shell: bash
     env:
       VERSION: ${{ needs.checks.outputs.version }}
+      # The key that signs the update files, so an installed app can tell a real update
+      # from a fake one. Without it the build still works but makes no update files (see
+      # docs/runbooks/native-apps.md, "Self-update").
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -194,9 +201,16 @@ jobs:
       - name: Build the installers
         working-directory: native/tauri
         run: |
+          # With the update key the build also signs the update files. Without it the
+          # settings that ask for them are switched off, so the installers still build.
+          signing=()
+          if [ -z "${TAURI_SIGNING_PRIVATE_KEY}" ]; then
+            signing=(--config src-tauri/tauri.no-updater.conf.json)
+            echo "::warning title=No update key::TAURI_SIGNING_PRIVATE_KEY is not set, so this build has no update files and installed apps will not be offered it. See docs/runbooks/native-apps.md, Self-update."
+          fi
           build() {
             # Put the end of the output where it can be read without opening the log.
-            if ! npx tauri build "$@" 2>&1 | tee "${RUNNER_TEMP}/build.log"; then
+            if ! npx tauri build "$@" ${signing[@]+"${signing[@]}"} 2>&1 | tee "${RUNNER_TEMP}/build.log"; then
               echo "::error title=Installer build failed::$(tail -n 40 "${RUNNER_TEMP}/build.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
               exit 1
             fi
@@ -247,11 +261,28 @@ jobs:
         run: |
           out=native/tauri/src-tauri/target
           mkdir -p release-files
+          # The files the installed apps download to update themselves, and their
+          # signatures. With the update key they must exist: a signed build that quietly
+          # lacks them would leave installed apps stuck on the old version.
+          update_file() {
+            local from="$1" to="$2"
+            if [ -f "${from}" ] && [ -f "${from}.sig" ]; then
+              cp "${from}" "release-files/${to}"
+              cp "${from}.sig" "release-files/${to}.sig"
+            elif [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ]; then
+              echo "::error title=Update file missing::Expected ${from} and ${from}.sig (the update key is set)."
+              exit 1
+            fi
+          }
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            cp "$(ls "${out}"/release/bundle/nsis/*-setup.exe | head -n 1)" "release-files/World-Vitality-Setup-${VERSION}.exe"
+            setup="$(ls "${out}"/release/bundle/nsis/*-setup.exe | head -n 1)"
+            cp "${setup}" "release-files/World-Vitality-Setup-${VERSION}.exe"
+            update_file "${setup}" "World-Vitality-Setup-${VERSION}.exe"
           else
             cp "$(ls "${out}"/aarch64-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)" "release-files/World-Vitality-${VERSION}-arm64.dmg"
             cp "$(ls "${out}"/x86_64-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)" "release-files/World-Vitality-${VERSION}-x64.dmg"
+            update_file "${out}/aarch64-apple-darwin/release/bundle/macos/World Vitality.app.tar.gz" "World-Vitality-${VERSION}-arm64.app.tar.gz"
+            update_file "${out}/x86_64-apple-darwin/release/bundle/macos/World Vitality.app.tar.gz" "World-Vitality-${VERSION}-x64.app.tar.gz"
           fi
           ls -la release-files
           {
@@ -353,10 +384,17 @@ jobs:
       VERSION: ${{ needs.checks.outputs.version }}
       SIGNING: ${{ needs.android.outputs.signing }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native/tauri/scripts
       - uses: actions/download-artifact@v4
         with:
           path: files
           merge-multiple: true
+      # The list the installed Windows and Mac apps read (through the website) to learn
+      # that a newer version exists. Written only if the build signed its update files.
+      - name: Update list for the apps
+        run: node native/tauri/scripts/make-update-manifest.cjs files "${VERSION}" "${GITHUB_REPOSITORY}"
       - name: Checksums and notes
         run: |
           cd files
@@ -382,6 +420,10 @@ jobs:
               echo
             fi
             echo "In the apps, sign in with email and password. Google sign-in works only on the website."
+            if [ -f files/latest.json ]; then
+              echo
+              echo "The Windows and Mac apps from this version on look for updates by themselves and ask before installing one. Files ending \`.sig\` or \`.app.tar.gz\`, and \`latest.json\`, are what that uses; you do not need to download them."
+            fi
           } > notes.md
           cat notes.md
       - name: Publish the release

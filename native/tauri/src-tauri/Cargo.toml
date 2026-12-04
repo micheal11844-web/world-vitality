@@ -16,13 +16,17 @@ members = ["policy"]
 resolver = "2"
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = "2"
+tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-window-state = "2"
+tauri-plugin-updater = "2"
+tokio = { version = "1", default-features = false, features = ["time"] }
+# Needed by `tauri::generate_context!` to embed the updater settings from tauri.conf.json.
+serde_json = "1"
 world-vitality-policy = { path = "policy" }
 open = "5"
 
