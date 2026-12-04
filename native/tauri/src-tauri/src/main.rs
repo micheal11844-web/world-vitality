@@ -4,7 +4,8 @@
 // where the window may go are in `policy/` and are tested there.
 //
 // No Tauri commands are registered and no permissions are granted to the site, so
-// the page being shown has no way to call into the app.
+// the page being shown has no way to call into the app. The app updates itself from
+// Rust only (see `start_update_checks`): the site cannot start, stop or answer an update.
 
 // Keeps Windows from opening a console window behind the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -12,15 +13,22 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::webview::{DownloadEvent, NewWindowResponse};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::StateFlags;
 use world_vitality_policy::{self as policy, Os, Route, Router};
 
 const WINDOW: &str = "main";
 const APP_NAME: &str = "World Vitality";
+
+/// The first look for a newer version waits, so starting the app is never slowed down
+/// by it; after that the app looks again every few hours while it stays open.
+const FIRST_UPDATE_CHECK_AFTER: Duration = Duration::from_secs(30);
+const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// One explanation at a time: a Google sign-in can start several navigations.
 static EXPLAINING: AtomicBool = AtomicBool::new(false);
@@ -185,6 +193,117 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
+/// Shows a question with two buttons and waits for the answer (`true` for the first).
+/// Blocks, so it is only called from a thread that is allowed to wait (not the main one).
+fn ask(app: &AppHandle, title: &str, message: String, yes: &str, no: &str) -> bool {
+    let mut dialog = app
+        .dialog()
+        .message(message)
+        .title(title)
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(yes.into(), no.into()));
+    if let Some(window) = main_window(app) {
+        dialog = dialog.parent(&window);
+    }
+    dialog.blocking_show()
+}
+
+/// Looks for a newer version once. Not finding one, or not being able to look (offline,
+/// the site busy), is quiet: nobody needs to hear about it. A newer version is offered
+/// with a plain question; "Later" is remembered until the app is started again.
+async fn check_for_update(app: &AppHandle, endpoint: &Url, declined: &Arc<Mutex<Option<String>>>) {
+    let updater = match app
+        .updater_builder()
+        .endpoints(vec![endpoint.clone()])
+        .and_then(|builder| builder.build())
+    {
+        Ok(updater) => updater,
+        Err(_) => return,
+    };
+    let update = match updater.check().await {
+        Ok(Some(update)) => update,
+        _ => return,
+    };
+
+    let already_declined = declined.lock().ok().and_then(|d| d.clone());
+    if !policy::should_offer_update(&update.version, already_declined.as_deref()) {
+        return;
+    }
+
+    let question_app = app.clone();
+    let version = update.version.clone();
+    let install = tauri::async_runtime::spawn_blocking(move || {
+        ask(
+            &question_app,
+            "A new version of World Vitality is ready",
+            format!(
+                "Version {version} is ready to install. The app closes for a moment and opens again by itself."
+            ),
+            "Install and restart",
+            "Later",
+        )
+    })
+    .await
+    .unwrap_or(false);
+    if !install {
+        if let Ok(mut declined) = declined.lock() {
+            *declined = Some(update.version.clone());
+        }
+        return;
+    }
+
+    let window = main_window(app);
+    if let Some(window) = &window {
+        let _ = window.set_title(&format!("{APP_NAME} — updating…"));
+    }
+    // On Windows the installer takes over and closes this app itself; on a Mac the
+    // new copy is put in place and the app restarts here.
+    match update.download_and_install(|_, _| {}, || {}).await {
+        Ok(()) => app.restart(),
+        Err(_) => {
+            if let Some(window) = &window {
+                let _ = window.set_title(APP_NAME);
+            }
+            let failure_app = app.clone();
+            let get_it = tauri::async_runtime::spawn_blocking(move || {
+                ask(
+                    &failure_app,
+                    "The update didn’t install",
+                    "Your copy still works as before. You can get the newest version from the downloads page."
+                        .to_string(),
+                    "Open the downloads page",
+                    "Not now",
+                )
+            })
+            .await
+            .unwrap_or(false);
+            if get_it {
+                open_in_browser(policy::DOWNLOADS_URL);
+            }
+        }
+    }
+}
+
+/// Starts the background look for updates (only against a secure site, see
+/// `policy::updates_enabled`). Everything runs in Rust; no page can call it.
+fn start_update_checks(app: AppHandle, app_url: &Url) {
+    if !policy::updates_enabled(app_url) {
+        return;
+    }
+    let endpoint = match Url::parse(&policy::update_endpoint(app_url)) {
+        Ok(endpoint) => endpoint,
+        Err(_) => return,
+    };
+    let declined: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(FIRST_UPDATE_CHECK_AFTER).await;
+        loop {
+            check_for_update(&app, &endpoint, &declined).await;
+            tokio::time::sleep(UPDATE_CHECK_EVERY).await;
+        }
+    });
+}
+
 fn main() {
     tauri::Builder::default()
         // Must be first: a second launch brings the first window forward and quits.
@@ -202,8 +321,11 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             build_window(app.handle())?;
+            let app_url = policy::resolve_app_url(std::env::var("WV_APP_URL").ok().as_deref());
+            start_update_checks(app.handle().clone(), &app_url);
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -10,6 +10,11 @@ use url::Url;
 /// The live site.
 pub const DEFAULT_APP_URL: &str = "https://world-vitality.vercel.app";
 
+/// The downloads website, where a fresh copy of the app can always be had. The app
+/// offers it when an update cannot be installed by itself; a test below reads
+/// apps/web/lib/downloads-url.ts so the two cannot drift apart.
+pub const DOWNLOADS_URL: &str = "https://world-vitality-downloads.vercel.app";
+
 /// The word this app adds to the browser's user agent. The website looks for
 /// `WorldVitalityDesktop/` (apps/web/lib/pwa/native-shell.ts) to hide
 /// "Continue with Google" and to say the app is installed; the tests below
@@ -134,6 +139,30 @@ pub fn start_page(app_url: &Url) -> String {
     let encoded: String =
         url::form_urlencoded::byte_serialize(app_url.as_str().as_bytes()).collect();
     format!("index.html?app={encoded}")
+}
+
+/// Where the app asks whether a newer version exists. `{{target}}`, `{{arch}}` and
+/// `{{current_version}}` are filled in by the updater (for example `windows`,
+/// `x86_64`, `0.3.0`). The answer comes from the site itself
+/// (apps/web/app/api/app-update/...), which only ever points at files in this
+/// project's own GitHub releases; the app also checks a signature on whatever it
+/// downloads, so an address alone can never get a file installed.
+pub fn update_endpoint(app_url: &Url) -> String {
+    let origin = app_url.origin().ascii_serialization();
+    format!("{origin}/api/app-update/{{{{target}}}}/{{{{arch}}}}/{{{{current_version}}}}")
+}
+
+/// Whether the app should look for updates against this site. Only a secure address:
+/// the updater refuses plain http in a finished app, and a test copy of the site on
+/// this machine (`WV_APP_URL=http://127.0.0.1:...`) has no releases to offer anyway.
+pub fn updates_enabled(app_url: &Url) -> bool {
+    app_url.scheme() == "https"
+}
+
+/// Whether to ask the person about an update. A version they answered "Later"
+/// to is not asked about again until the app is started again.
+pub fn should_offer_update(offered: &str, declined: Option<&str>) -> bool {
+    !offered.trim().is_empty() && declined != Some(offered)
 }
 
 /// The computers this app's user agent is written for.
@@ -375,5 +404,62 @@ mod tests {
         }
         assert!(user_agent(Os::Windows, "0.1.0").contains("Windows NT 10.0"));
         assert!(user_agent(Os::Mac, "0.1.0").contains("Macintosh"));
+    }
+
+    #[test]
+    fn the_update_question_goes_to_the_site_with_the_updaters_placeholders() {
+        let live = Url::parse("https://world-vitality.vercel.app/some/page?x=1").unwrap();
+        assert_eq!(
+            update_endpoint(&live),
+            "https://world-vitality.vercel.app/api/app-update/{{target}}/{{arch}}/{{current_version}}"
+        );
+        // The updater fills in the placeholders after the address is parsed, where the braces
+        // are written as %7B and %7D; this is the form it looks for.
+        assert!(Url::parse(&update_endpoint(&live))
+            .unwrap()
+            .as_str()
+            .ends_with(
+                "/api/app-update/%7B%7Btarget%7D%7D/%7B%7Barch%7D%7D/%7B%7Bcurrent_version%7D%7D"
+            ));
+        let local = Url::parse("http://127.0.0.1:3107/").unwrap();
+        assert_eq!(
+            update_endpoint(&local),
+            "http://127.0.0.1:3107/api/app-update/{{target}}/{{arch}}/{{current_version}}"
+        );
+    }
+
+    #[test]
+    fn a_version_the_person_put_off_is_not_offered_again_this_run() {
+        assert!(should_offer_update("0.3.1", None));
+        assert!(should_offer_update("0.3.1", Some("0.3.0")));
+        assert!(!should_offer_update("0.3.1", Some("0.3.1")));
+        assert!(!should_offer_update("", None));
+        assert!(!should_offer_update("  ", None));
+    }
+
+    #[test]
+    fn updates_are_only_checked_against_a_secure_site() {
+        assert!(updates_enabled(
+            &Url::parse("https://world-vitality.vercel.app/").unwrap()
+        ));
+        assert!(!updates_enabled(
+            &Url::parse("http://127.0.0.1:3107/").unwrap()
+        ));
+        assert!(!updates_enabled(
+            &Url::parse("http://example.com/").unwrap()
+        ));
+    }
+
+    #[test]
+    fn the_downloads_address_matches_the_website() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../apps/web/lib/downloads-url.ts"
+        );
+        let web = std::fs::read_to_string(path).expect("downloads-url.ts is in this repository");
+        assert!(
+            web.contains(&format!("\"{DOWNLOADS_URL}\"")),
+            "apps/web/lib/downloads-url.ts no longer matches DOWNLOADS_URL"
+        );
     }
 }

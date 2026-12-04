@@ -426,3 +426,64 @@ globalThis.fetch = async (input, init) => {
           : `**Plans** are on the Plans and billing page. You asked: "${String(last).slice(0, 40)}" (${(body.messages || []).length} messages sent).`;
   return Response.json({ reply, intent: "chat" });
 };
+
+// --- GitHub releases, for the desktop apps' "is there a newer version?" route (app/api/app-update).
+// MOCK_APP_RELEASES = evil | wrongversion | nomanifest | none | down | (unset = a normal list) ---
+const prevFetch4 = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(typeof input === "string" ? input : (input.url ?? String(input)));
+  const isApi = url.hostname === "api.github.com";
+  const isFile = url.hostname === "github.com" && /\/releases\/download\//.test(url.pathname);
+  if (!isApi && !isFile) return prevFetch4(input, init);
+  console.log("MOCK github request: " + url.hostname + url.pathname);
+  const mode = process.env.MOCK_APP_RELEASES || "";
+  if (mode === "down") return new Response("down", { status: 503 });
+  const download = "https://github.com/micheal11844-web/world-vitality/releases/download/";
+  if (isApi) {
+    if (mode === "none") return Response.json([{ tag_name: "v1.0.0", draft: false }]);
+    return Response.json([
+      { tag_name: "native-v0.9.0", draft: true, prerelease: true }, // a draft: never offered
+      { tag_name: "v1.0.0", draft: false, prerelease: false }, // not an app release
+      { tag_name: "native-v0.3.0", draft: false, prerelease: true },
+      { tag_name: "native-v0.2.0", draft: false, prerelease: true },
+    ]);
+  }
+  if (mode === "nomanifest") return new Response("Not Found", { status: 404 });
+  if (!url.pathname.endsWith("/native-v0.3.0/latest.json"))
+    return new Response("no", { status: 404 });
+  const file = (name) => `${download}native-v0.3.0/${name}`;
+  if (mode === "evil") {
+    return Response.json({
+      version: "0.3.0",
+      platforms: {
+        "windows-x86_64": { url: "https://evil.example/setup.exe", signature: "c2lnbmF0dXJl" },
+        "darwin-aarch64": {
+          url: file("../../../../evil/world-vitality/x.tar.gz"),
+          signature: "c2lnbmF0dXJl",
+        },
+        "darwin-x86_64": { url: file("a.tar.gz?token=1"), signature: "c2lnbmF0dXJl" },
+      },
+    });
+  }
+  return Response.json({
+    version: mode === "wrongversion" ? "0.3.1" : "0.3.0",
+    pub_date: "2026-12-05T10:00:00Z",
+    platforms: {
+      "windows-x86_64": {
+        url: file("World-Vitality-Setup-0.3.0.exe"),
+        signature: "c2lnbmF0dXJlLXdpbmRvd3M=",
+      },
+      "darwin-aarch64": {
+        url: file("World-Vitality-0.3.0-arm64.app.tar.gz"),
+        signature: "c2lnbmF0dXJlLWFybQ==",
+      },
+      "darwin-x86_64": {
+        url: file("World-Vitality-0.3.0-x64.app.tar.gz"),
+        signature: "c2lnbmF0dXJlLWludGVs",
+      },
+      // Dropped by the route: another host, and a signature that is not base64.
+      "linux-x86_64": { url: "https://evil.example/app", signature: "c2ln" },
+      "windows-aarch64": { url: file("World-Vitality-Setup-0.3.0.exe"), signature: "not base64!!" },
+    },
+  });
+};

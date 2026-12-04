@@ -158,9 +158,11 @@ links to the downloads.
 - **Camera, microphone and location:** the Linux app refuses them. The site
   uses none of them and its own `Permissions-Policy` header switches all three
   off on every page, which also covers the Windows and Mac app.
-- **No automatic updates.** A new site needs nothing. A new app version means
-  a new release and people downloading it. Automatic updates need signed
-  installers first.
+- **Updates:** a new site needs nothing. The **Windows and Mac app updates itself**
+  from version 0.3.0 on (see "Self-update" below). The Linux and Android apps do
+  not: a new version there means a new release and people downloading it (the
+  phone also needs the permanent key below before a new file can install over
+  the old one).
 - **Offline:** when the site cannot be reached the apps show a plain page
   ("You're offline… Nothing you saved has been lost") with a **Try again**
   button. The Linux and Android apps also show it if the connection drops while
@@ -173,6 +175,87 @@ links to the downloads.
   a **Show in folder** button.
 - **Desktop remembers** its window size and position, and stays signed in
   (the session is stored in the app's own folder, not the browser's).
+
+## Self-update (Windows and Mac)
+
+The Windows and Mac app looks for a newer version about 30 seconds after it
+starts and then every six hours while it stays open. If there is one it asks
+**"Install and restart" or "Later"**; it never installs without a yes. "Later"
+is remembered until the app is started again. If the install fails it says so,
+the old copy keeps working, and it offers the downloads page.
+
+**How it works**
+
+- The app asks the website, not GitHub:
+  `/api/app-update/<windows|darwin>/<x86_64|aarch64>/<its own version>`
+  (`apps/web/app/api/app-update/...`, logic in `apps/web/lib/app-update.ts`).
+  GitHub's own "latest release" address skips pre-releases and every 0.x
+  release is one, so the site looks at the repository's release list itself,
+  remembers the answer for ten minutes, and picks the newest `native-v<x.y.z>`
+  that is not a draft.
+- Each release carries `latest.json` (written by the workflow's release job with
+  `native/tauri/scripts/make-update-manifest.cjs`): for each computer, a file and
+  its **signature**. The route answers only with addresses that are plain files of
+  this repository's release for that version (checked on the parsed address,
+  including `..` tricks) and drops anything else. 204 means "nothing to do".
+- **The signature is what protects people.** The app has a public key built in
+  (`plugins.updater.pubkey` in `tauri.conf.json`) and refuses to install any
+  file whose signature does not match it, whoever served it and wherever the
+  address came from. Only the private key, which lives in GitHub's secrets,
+  can sign. So a wrong address, a hijacked website or a bad release cannot get
+  a file installed.
+- Update files: Windows installs the same `World-Vitality-Setup-<version>.exe`
+  (quietly, current user only, then reopens the app); a Mac downloads
+  `World-Vitality-<version>-arm64.app.tar.gz` or `-x64.app.tar.gz`, replaces the
+  app and restarts it. Their `.sig` files and `latest.json` are in the release
+  too; the release notes say people do not need them.
+- The update check is Rust code in the app (`start_update_checks` in
+  `native/tauri/src-tauri/src/main.rs`). The site still has **no way to call into
+  the app**; no permission for updating is granted to any page. When the app is
+  pointed at a local test copy of the site (`WV_APP_URL=http://...`) it does
+  not check for updates at all.
+
+**One-time setup: the update key (the owner does this; it needs the GitHub account)**
+
+The key pair was made once. The **public** half is in `tauri.conf.json` and is
+safe to publish. The **private** half and its password must be added as two
+GitHub secrets, and kept somewhere safe (a password manager) as a backup:
+
+1. Open the repository on GitHub, then **Settings**, **Secrets and variables**,
+   **Actions**, **New repository secret**.
+2. Name `TAURI_SIGNING_PRIVATE_KEY`; value: the whole text of the private key
+   file (open it in a text editor, copy everything, paste). Add the secret.
+3. Again **New repository secret**: name `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`;
+   value: the password. Add the secret.
+4. Run the **Native apps** workflow (Run workflow). A build with the key says
+   nothing special; a build **without** it prints a yellow "No update key"
+   warning, still produces the installers, and makes no update files.
+
+**Never commit the private key or its password.** If either is lost, no
+installed app can be updated again (the public key inside them can no longer be
+matched), so people would have to download a new installer once; make a new pair
+with `npx tauri signer generate`, replace `pubkey` in `tauri.conf.json`, and
+change the two secrets. If either leaks, do the same at once: whoever has them
+can sign updates the apps would accept.
+
+**Trying it:** an update can only be seen between two published versions. Install
+version A (it must be 0.3.0 or later, because 0.2.0 and earlier have no
+updater), publish version B (a new, higher version number every time; the
+workflow overwrites files of an existing version), open the installed app and
+wait about 30 seconds. Version 0.3.0 is therefore the first version people must
+install by hand; after that the apps bring themselves up to date.
+
+**Pulling back a bad update:** delete `latest.json` from that GitHub release (or
+publish a fixed, higher version). Apps are then offered nothing, or the fixed
+version, within ten minutes. An app that already installed the bad version keeps
+it, so a fix is always a higher version number.
+
+**What has and has not been tried:** the route (including a hostile manifest,
+a missing manifest and GitHub being down) is checked in the browser suite; the
+manifest writer and the app's rules have tests; the app compiles on every
+change; the real key pair was checked to match the public key in the app. **Not
+tried until two real versions are published:** the actual download, signature
+check, install and restart on a real Windows PC and Mac.
 
 ## Making the apps signed (the warnings go away)
 
@@ -247,7 +330,8 @@ Developer account exists.
 - **Run the Windows and Mac (Tauri) app on your own computer:** see
   `native/tauri/README.md` (needs Rust; `npx tauri dev`, same `WV_APP_URL`).
 - **Run the checks:** `node --test native/desktop/test/navigation.test.cjs`,
-  `node --test native/mobile/test/config.test.cjs` and
+  `node --test native/mobile/test/config.test.cjs`,
+  `node --test native/tauri/test/make-update-manifest.test.cjs` and
   `cargo test -p world-vitality-policy` in `native/tauri/src-tauri` (they also
   run in the workflow on every change to `native/`, plus a Linux job that checks
   the Tauri app compiles).
@@ -274,10 +358,11 @@ Developer account exists.
 | Part                                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Desktop app on Linux                   | Run for real in a virtual display: 23 window checks (opens the site, links, Google explanation, permissions, size memory, offline page) and 6 on the packaged AppImage, plus 7 unit tests.                                                                                                                                                                                                                                                                                                                                                             |
-| Windows and Mac app: the rules         | 10 unit tests in `native/tauri/src-tauri/policy` (same cases as the Electron navigation tests, plus the check that the site still recognises the app's user agent). They run on every change.                                                                                                                                                                                                                                                                                                                                                          |
+| Windows and Mac app: the rules         | 14 unit tests in `native/tauri/src-tauri/policy` (same cases as the Electron navigation tests, plus the check that the site still recognises the app's user agent). They run on every change.                                                                                                                                                                                                                                                                                                                                                          |
 | Windows and Mac app: compiles          | A Linux job compiles the whole app on every change; the Windows and Mac builds on GitHub's machines succeeded in the v137 rehearsal.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Windows and Mac app: starts            | **Started for real on GitHub's Windows machine (WebView2) and Mac (WebKit, Apple chip)**, pointed at a pretend site: it opens, reaches the site, sends `WorldVitalityDesktop/<version>`, refuses a `file:` address, WebGL and WebGL2 are available, a download the site makes lands in the Downloads folder, and a link to the site's own address opens in the same window. These run in the workflow on every build and block a release if they fail. Those machines are virtual: they say nothing about speed, how the Globe looks, or an Intel Mac. |
 | Windows and Mac app: not tried         | Opening the real site and signing in from the app, the Globe and maps on a real graphics card, printing a report, the Google explanation window, the "You're offline" page, a window dragged between screens, the installer's own screens, WebView2 being installed by the installer on a PC without it, an Intel Mac, and any real user on a real Windows PC or Mac. Use the checklist below.                                                                                                                                                         |
+| Windows and Mac app: self-update       | The website's update route is checked in the browser suite (a normal release list, a hostile manifest, a wrong version, a missing manifest, no app release, GitHub down). The update list writer has 4 tests; the app's rules 4 more. The real signing key was checked against the public key built into the app. **Not tried:** a real download, install and restart between two published versions on a real PC or Mac.                                                                                                                              |
 | Android app                            | **Built and signed successfully on GitHub's builder. Never installed or started** (no phone or emulator here). The offline page, splash and icons in a real phone are unseen.                                                                                                                                                                                                                                                                                                                                                                          |
 | Phone app settings                     | 7 checks of the project files (https only, one permission, no backup, no keys in the repository, icons at every size, address in one place).                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Login page and Settings in the apps    | Tested in a real browser and a real desktop window pretending to be the apps: Google hidden, note shown, "installed" shown.                                                                                                                                                                                                                                                                                                                                                                                                                            |
