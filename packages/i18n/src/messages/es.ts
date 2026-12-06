@@ -1425,6 +1425,20 @@ export const es: Messages = {
   "globe.panel.camera.autoRefresh":
     "{minutes, plural, one {Mientras está abierta, la imagen se recarga sola aproximadamente cada # minuto.} other {Mientras está abierta, la imagen se recarga sola aproximadamente cada # minutos.}}",
   "globe.panel.camera.reload": "Recargar imagen",
+  "globe.panel.camera.liveWatch": "Ver vídeo en directo",
+  "globe.panel.camera.liveStop": "Detener el vídeo en directo",
+  "globe.panel.camera.liveBadge": "Vídeo en directo",
+  "globe.panel.camera.liveConnecting": "Conectando con el vídeo en directo…",
+  "globe.panel.camera.liveFailed":
+    "No se pudo reproducir el vídeo en directo de esta cámara ahora. Se muestra la imagen fija.",
+  "globe.panel.camera.liveStopped":
+    "El vídeo en directo se detuvo para ahorrar datos. Pulsa «Ver vídeo en directo» para continuar.",
+  "globe.panel.camera.liveNote":
+    "El vídeo en directo llega directamente del organismo a tu dispositivo y puede gastar muchos datos, así que se detiene solo tras {minutes, plural, one {# minuto} other {# minutos}}. Es normal un retraso de varios segundos.",
+  "globe.panel.camera.liveAlt": "Vídeo en directo de la cámara {name}",
+  "globe.panel.camera.stillBadgeLive": "Imagen fija (hay vídeo en directo)",
+  "globe.panel.camera.stillNoteLive":
+    "Es una imagen fija que puede tener varios minutos de antigüedad y puede que no muestre el incendio. Esta cámara tiene vídeo en directo.",
   "globe.panel.camera.takenAt": "Imagen tomada a las {time} (tu hora).",
   "globe.panel.camera.openForLatest": "Ábrela para ver la imagen más reciente",
   "globe.panel.camera.loadedAt":

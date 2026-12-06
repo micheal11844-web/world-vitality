@@ -1371,6 +1371,20 @@ export const ar: Messages = {
   "globe.panel.camera.autoRefresh":
     "ما دامت هذه اللوحة مفتوحة، تُحمَّل الصورة من جديد تلقائيًا تقريبًا كل {minutes, plural, one {دقيقة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}.",
   "globe.panel.camera.reload": "إعادة تحميل الصورة",
+  "globe.panel.camera.liveWatch": "شاهد البث المباشر",
+  "globe.panel.camera.liveStop": "أوقف البث المباشر",
+  "globe.panel.camera.liveBadge": "بث مباشر",
+  "globe.panel.camera.liveConnecting": "جارٍ الاتصال بالبث المباشر…",
+  "globe.panel.camera.liveFailed":
+    "تعذّر تشغيل البث المباشر لهذه الكاميرا الآن. تُعرض الصورة الثابتة بدلًا منه.",
+  "globe.panel.camera.liveStopped":
+    "توقف البث المباشر لتوفير البيانات. اضغط «شاهد البث المباشر» للمتابعة.",
+  "globe.panel.camera.liveNote":
+    "يصل البث المباشر من الجهة نفسها إلى جهازك مباشرةً وقد يستهلك كثيرًا من البيانات، لذلك يتوقف تلقائيًا بعد {minutes, plural, one {دقيقة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}. التأخر لعدة ثوانٍ أمر طبيعي.",
+  "globe.panel.camera.liveAlt": "بث مباشر من الكاميرا {name}",
+  "globe.panel.camera.stillBadgeLive": "صورة ثابتة (البث المباشر متاح)",
+  "globe.panel.camera.stillNoteLive":
+    "هذه صورة ثابتة قد يكون عمرها عدة دقائق، وقد لا تُظهر الحريق. البث المباشر متاح لهذه الكاميرا.",
   "globe.panel.camera.takenAt": "التُقطت الصورة في {time} (بتوقيتك).",
   "globe.panel.camera.openForLatest": "افتحها لرؤية أحدث صورة",
   "globe.panel.camera.loadedAt":

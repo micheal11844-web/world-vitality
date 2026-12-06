@@ -31,6 +31,9 @@ export const CAMERA_PROVIDERS: Record<CameraProviderId, CameraProviderInfo> = {
     countryCode: "US",
     imageOrigin: "https://cwwp2.dot.ca.gov/",
     cspImageSource: "https://cwwp2.dot.ca.gov",
+    // Caltrans' live video (HLS) for the cameras that have it. See docs/runbooks/globe-cameras.md.
+    videoOrigin: "https://wzmedia.dot.ca.gov/",
+    cspVideoSource: "https://wzmedia.dot.ca.gov",
   },
   tfl: {
     id: "tfl",
@@ -90,3 +93,12 @@ export const CAMERA_PROVIDER_IDS = Object.keys(CAMERA_PROVIDERS) as CameraProvid
 export const CAMERA_IMAGE_CSP_SOURCES: string[] = CAMERA_PROVIDER_IDS.map(
   (id) => CAMERA_PROVIDERS[id].cspImageSource,
 );
+
+/**
+ * Every host the Globe plays live video from, for the page's Content-Security-Policy
+ * (`media-src` to play it, `connect-src` for the player to read its playlist and pieces).
+ */
+export const CAMERA_VIDEO_CSP_SOURCES: string[] = CAMERA_PROVIDER_IDS.flatMap((id) => {
+  const source = CAMERA_PROVIDERS[id].cspVideoSource;
+  return source ? [source] : [];
+});

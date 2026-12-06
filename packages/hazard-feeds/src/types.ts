@@ -31,6 +31,13 @@ export interface PublicCamera {
    * (`/api/globe/camera-picture`). Other agencies reuse one address for every picture.
    */
   freshAddress?: boolean;
+  /**
+   * The agency's own live video for this camera, an HLS playlist (`.m3u8`): always `https`, always on
+   * the provider's pinned video host, with no username, query or fragment. Present only where the
+   * agency publishes video for the camera (Caltrans, for some). Never a recording, never copied by
+   * this app: the viewer's device plays it straight from the agency, when the person asks.
+   */
+  liveVideoUrl?: string;
 }
 
 /** Who a camera feed belongs to, and the terms it is used under. */
@@ -48,6 +55,10 @@ export interface CameraProviderInfo {
   imageOrigin: string;
   /** The same origin written as a Content-Security-Policy `img-src` source. */
   cspImageSource: string;
+  /** Live video addresses must start with this (scheme, host and path prefix). Only providers that publish video have one. */
+  videoOrigin?: string;
+  /** The same origin written as a Content-Security-Policy `media-src` / `connect-src` source. */
+  cspVideoSource?: string;
 }
 
 export type FireConfidence = "high" | "nominal" | "low";

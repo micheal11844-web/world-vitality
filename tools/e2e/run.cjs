@@ -4,7 +4,7 @@
 // Chromium, and stops everything again. Nothing here touches the network, a real database or a key.
 //
 //   node run.cjs                     run everything
-//   node run.cjs landing globe       run only these specs (landing, ux, globe, app-update, help-chat)
+//   node run.cjs landing globe       run only these specs (landing, ux, globe, globe-video, app-update, help-chat)
 //
 // Needs: the site built (`cd apps/web && npx next build`) and Playwright's Chromium installed
 // (`npm ci && npx playwright install chromium` in this folder). See README.md.
@@ -33,6 +33,7 @@ const RUNS = [
   { name: "landing", spec: "landing", env: {} },
   { name: "ux", spec: "ux", env: {} },
   { name: "globe", spec: "globe", env: {} },
+  { name: "globe-video", spec: "globe-video", env: {} },
   { name: "help-chat off", spec: "help-chat", scenario: "off", env: {} },
   { name: "help-chat on", spec: "help-chat", scenario: "on", env: FLOW_ON },
   { name: "app-update normal", spec: "app-update", scenario: "normal", env: {} },
@@ -140,7 +141,9 @@ async function main() {
   const wanted = process.argv.slice(2);
   const selected = RUNS.filter((r) => wanted.length === 0 || wanted.includes(r.spec));
   if (selected.length === 0)
-    fail(`No spec matches ${wanted.join(", ")}. Specs: landing, ux, globe, app-update, help-chat.`);
+    fail(
+      `No spec matches ${wanted.join(", ")}. Specs: landing, ux, globe, globe-video, app-update, help-chat.`,
+    );
   if (!fs.existsSync(path.join(WEB, ".next", "BUILD_ID"))) {
     fail("The site is not built yet. Build it first:  cd apps/web && npx next build");
   }

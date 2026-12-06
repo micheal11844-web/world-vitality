@@ -1448,6 +1448,20 @@ export const fr: Messages = {
   "globe.panel.camera.autoRefresh":
     "{minutes, plural, one {Tant que ce panneau est ouvert, l’image se recharge toute seule environ chaque minute.} other {Tant que ce panneau est ouvert, l’image se recharge toute seule environ toutes les # minutes.}}",
   "globe.panel.camera.reload": "Recharger l’image",
+  "globe.panel.camera.liveWatch": "Voir la vidéo en direct",
+  "globe.panel.camera.liveStop": "Arrêter la vidéo en direct",
+  "globe.panel.camera.liveBadge": "Vidéo en direct",
+  "globe.panel.camera.liveConnecting": "Connexion à la vidéo en direct…",
+  "globe.panel.camera.liveFailed":
+    "La vidéo en direct de cette caméra n’a pas pu être lue pour le moment. L’image fixe est affichée à la place.",
+  "globe.panel.camera.liveStopped":
+    "La vidéo en direct s’est arrêtée pour économiser des données. Appuyez sur « Voir la vidéo en direct » pour continuer.",
+  "globe.panel.camera.liveNote":
+    "La vidéo en direct arrive directement de l’organisme sur votre appareil et peut consommer beaucoup de données ; elle s’arrête donc d’elle-même après {minutes, plural, one {# minute} other {# minutes}}. Un décalage de plusieurs secondes est normal.",
+  "globe.panel.camera.liveAlt": "Vidéo en direct de la caméra {name}",
+  "globe.panel.camera.stillBadgeLive": "Image fixe (vidéo en direct disponible)",
+  "globe.panel.camera.stillNoteLive":
+    "Il s’agit d’une image fixe qui peut dater de plusieurs minutes ; elle peut ne pas montrer l’incendie. La vidéo en direct est disponible pour cette caméra.",
   "globe.panel.camera.takenAt": "Image prise à {time} (votre heure).",
   "globe.panel.camera.openForLatest": "Ouvrez pour voir l’image la plus récente",
   "globe.panel.camera.loadedAt":

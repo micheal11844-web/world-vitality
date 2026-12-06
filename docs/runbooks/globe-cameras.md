@@ -20,8 +20,9 @@ camera near it):
   difference is not colour alone (it also helps with colour blindness).
 - **Blue: flood events** from GDACS, the UN and European Commission's disaster alert system (model estimates of large floods, not ground reports; see "Flood events" below).
 - **Bright mint: public cameras** from six agencies (below), thinned to one per ~5 km
-  square and at most 600 per agency so the map stays readable. They are still pictures, not
-  live video (see "Why a camera shows a picture and not video").
+  square and at most 600 per agency so the map stays readable. They are still pictures; only
+  California cameras that offer it also have live video, started by a button (see "Live video
+  from California").
 
 The 3D globe also shows **place names**: country names from the whole-Earth view (the
 biggest first) and city names as you come closer, so a dot is never on a blank map. Country
@@ -33,7 +34,8 @@ Tapping a dot opens a side panel (a bottom sheet on a phone):
   heat output, satellite confidence, how long ago the satellite passed, the up to
   four nearest cameras with their pictures, distance and direction.
 - **Camera:** the agency's own still picture with a **"Still picture, not live video"**
-  label on it, name, the agency's credit and licence link, how often it updates, and a
+  label on it (a California camera that has live video says "Still picture (live video
+  available)" and has a **"Watch live video"** button, see below), name, the agency's credit and licence link, how often it updates, and a
   line that it can be minutes old. While the panel is open and the tab is in view the
   picture is fetched again by itself on the agency's own rhythm (1 to 5 minutes; 5 when
   the agency does not say), and a failed refresh keeps the picture already on screen.
@@ -107,16 +109,17 @@ A fire elsewhere is still shown, with the general emergency guidance.
   person's own time. A clock printed **on** the picture is the camera's own local
   time: London is currently 1 hour behind Lagos, California 9 hours.
 
-## Why a camera shows a picture and not video
+## Why most cameras show a picture and not video
 
 Every agency the Globe reads publishes **still pictures that are replaced every
-few minutes**, not a continuous video stream, so that is what the Globe shows
-(Decision #029). What was read on 2026-11-11, and what it means:
+few minutes**, except Caltrans, which also lists a live video address for many
+cameras (Decision #041, "Live video from California" below). What was read on
+2026-11-11, and what it means:
 
 | Agency                          | What its open feed gives                                                                                                                                              | Used?                            |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Transport for London            | Stills only, roughly every 5 to 10 minutes. TfL's own live video is not in the public API (from a community FAQ, not a TfL document).                                 | Yes                              |
-| Caltrans (California)           | Stills, plus an optional `streamingVideoURL` per camera that many districts leave as "Not Reported". The format is not stated in the field description.               | Stills                           |
+| Caltrans (California)           | Stills, plus an optional `streamingVideoURL` per camera that many districts leave as "Not Reported". The format is not stated in the field description.               | Stills, and video (v142)         |
 | NSW, DriveBC, Digitraffic       | Stills (what the readers use).                                                                                                                                        | Yes                              |
 | NZ Transport Agency             | Stills every 30 seconds; registered developers only, with a username and password.                                                                                    | No (needs the owner to register) |
 | Washington State DOT            | Stills every 1 to 5 minutes; needs an access code.                                                                                                                    | No (needs the owner to register) |
@@ -154,14 +157,67 @@ allows commercial use with a conspicuous notice naming the source and linking th
 licence, which the panel gives ("Picture from Traffic Images, Land Transport Authority
 (LTA), Singapore, via data.gov.sg" and a link to the licence).
 
-**Video from California.** The Globe logs one line per list refresh,
-`globe_caltrans_video_offered {cameras, withVideo, hosts, extensions}`. Read it
-after opening the Globe once. If `withVideo` is large and `extensions` is `m3u8`
-(HLS), playing it is possible, but it needs: a player library, the video host
-added to the page's CSP (`media-src` and `connect-src`), a check of Caltrans'
-conditions of use (the CWWP page lists "Conditions Of Use" but they were not
-readable here), a fallback to the still, and a decision about bandwidth. Do not
-build it blind.
+## Live video from California (v142, Decision #041)
+
+About two thirds of Caltrans' cameras (2,197 of 3,443 when last logged) list a
+`streamingVideoURL`, an HLS playlist (`.m3u8`) on `wzmedia.dot.ca.gov`. For those
+cameras the panel shows a **"Watch live video"** button under the still picture.
+
+How it works:
+
+- **Nothing is loaded until the person presses the button.** The player library
+  (`hls.js`, Apache-2.0, loaded on demand) and the video both wait for the press,
+  so opening a panel costs no video data.
+- **The video goes from Caltrans to the person's device.** Nothing passes through,
+  or is stored by, World Vitality; the server only passes the address along.
+- **Only Caltrans' own video host is used.** The address must be `https`, on
+  `wzmedia.dot.ca.gov`, end in `.m3u8` and carry no query or fragment
+  (`pinVideoUrl` in `packages/hazard-feeds/src/cameras.ts`); anything else is
+  dropped when the list is read and checked again in the panel. The host is named
+  once in `providers.ts` (`videoOrigin`, `cspVideoSource`) and the `/globe` page's
+  content-security policy (`media-src` and `connect-src`, in `next.config.mjs`) is built
+  from it; a test fails if the two disagree. Other pages are not widened.
+- **It stops by itself:** after 5 minutes (`LIVE_VIDEO_MAX_MS` in
+  `apps/web/app/globe/live-video.tsx`; video can use a lot of mobile data and
+  Caltrans' servers are shared), when the tab is hidden, on **"Stop live video"**,
+  when the panel closes, and when another camera is opened. The panel says "up to
+  5 minutes" before it starts.
+- **It never leaves a broken player on screen.** If the first picture has not
+  appeared in 20 seconds, or the player hits an error it cannot recover from, the
+  still picture is shown again with "Live video could not be played for this camera
+  right now. The still picture is shown instead." The still picture keeps
+  refreshing in the background while video plays, so it is current when the video stops.
+- **No sound, no accounts, no cookies** (the video is muted and requested without
+  credentials).
+- **Kill switch:** set `GLOBE_LIVE_VIDEO=off` in Vercel (Production) and redeploy:
+  the server stops handing out video addresses, so no button appears and the page
+  makes no request to the video host. Remove it to turn video back on. Use this if
+  Caltrans asks for video to stop, or the host starts misbehaving.
+- The text is `globe.panel.camera.live*` and `stillBadgeLive` / `stillNoteLive` in the
+  five catalogs.
+
+What has and has not been tried:
+
+- Tested in the build environment (Chromium, desktop and phone size): the button
+  appears only for cameras with video, nothing loads before the press, a short
+  recorded sample plays, Stop / closing the panel / hiding the tab all stop it and
+  release the stream, a missing playlist and a damaged one both fall back to the
+  still with the message, and no CSP violations are reported
+  (`node tools/e2e/run.cjs globe-video`, 60 checks).
+- **Not tested against Caltrans' real servers** (the build environment cannot reach
+  them). Three things only a real browser on a real network can show: whether
+  `wzmedia.dot.ca.gov` sends the cross-origin headers a page needs to play its
+  video, whether its video plays in the person's browser, and whether the address
+  in the feed is always a plain `https` `.m3u8`. **First check:** open the Globe on a
+  computer and on a phone, open a California camera that has the button, press it,
+  and see video within a few seconds. If instead the message above appears every
+  time, the host is refusing pages from other sites (nothing here can change that;
+  turn the switch off or link to Caltrans' own page, and tell the owner).
+- Safari and iPhone use the browser's own HLS player when `hls.js` cannot run;
+  that path is written but **not tested**.
+- Caltrans' conditions of use were not readable when this was built. The page
+  gives the credit and licence link it already shows; read the conditions at the
+  CWWP page once and, if they limit embedding video, use the switch.
 
 **Africa.** No open, reusable camera feed for Nigeria or the rest of Africa was
 found. Cameras belonging to a city or state would need that body's written
@@ -219,8 +275,12 @@ they can help a person decide whether to call; neither proves a fire.
      the checks. The format has probably changed: fix the reader in
      `packages/hazard-feeds/src/cameras.ts` and add a test with a sample of the new shape.**
    - `globe_caltrans_video_offered {cameras, withVideo, hosts, extensions}` — how many
-     California cameras list a video address (see "Why a camera shows a picture and not
-     video"). Information only; the Globe still shows stills.
+     California cameras list a video address. `withVideo` is how many list any web address
+     (see "Live video from California"); `hosts` should be only `wzmedia.dot.ca.gov` and
+     `extensions` only `m3u8`. Only addresses on that host in that form get a "Watch live video"
+     button, so another host in `hosts` means Caltrans moved its video and `videoOrigin` in
+     `providers.ts` needs a look. The line is logged even with `GLOBE_LIVE_VIDEO=off`
+     (it only counts what Caltrans offers).
    - `globe_cameras_failed {provider, errorMessage}` — the agency was down, slow
      (12 s limit) or blocked the server. Not a code bug unless it persists.
    - `globe_world_fires_loaded {detections}` — usually tens of thousands.

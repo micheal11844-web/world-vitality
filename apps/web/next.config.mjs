@@ -169,7 +169,14 @@ const nextConfig = {
               // hosts. A test (`csp-sources.test.ts` in that package)
               // fails if this list and the provider table drift apart.
               "img-src 'self' data: https://cwwp2.dot.ca.gov https://s3-eu-west-1.amazonaws.com/jamcams.tfl.gov.uk/ https://webcams.transport.nsw.gov.au https://weathercam.digitraffic.fi https://www.drivebc.ca https://images.data.gov.sg",
-              `connect-src 'self' https://${supabaseHost}`,
+              // Live video (Caltrans HLS, `wzmedia.dot.ca.gov`; packages/hazard-feeds,
+              // `providers.ts`, `cspVideoSource`). The video player reads the agency's
+              // playlist and pieces with `connect-src`, and the page's video element plays
+              // what it has read from a `blob:` address. Video and connections only: no
+              // image, script or frame permission goes to the video host. The same test
+              // that checks img-src fails if this and the provider table drift apart.
+              "media-src 'self' blob: https://wzmedia.dot.ca.gov",
+              `connect-src 'self' https://${supabaseHost} https://wzmedia.dot.ca.gov`,
               "font-src 'self'",
               "object-src 'none'",
               "base-uri 'self'",

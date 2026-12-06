@@ -13,6 +13,8 @@ import {
   parseNswCameras,
   parseTflJamCams,
   pinImageUrl,
+  pinVideoUrl,
+  withoutLiveVideo,
 } from "../cameras.js";
 
 const CALTRANS = "https://cwwp2.dot.ca.gov/";
@@ -408,4 +410,94 @@ test("parseLtaTrafficImages skips unsafe or unreadable records and keeps the res
   for (const input of [null, undefined, 5, "x", [], {}, { items: "x" }, { items: [{}] }]) {
     assert.deepEqual(parseLtaTrafficImages(input), []);
   }
+});
+
+const WZMEDIA = "https://wzmedia.dot.ca.gov/";
+const PLAYLIST = "https://wzmedia.dot.ca.gov/D4/TV102_I-580.stream/playlist.m3u8";
+
+test("pinVideoUrl: accepts a playlist on the pinned video host and nothing else", () => {
+  assert.equal(pinVideoUrl(PLAYLIST, WZMEDIA), PLAYLIST);
+  assert.equal(
+    pinVideoUrl("http://wzmedia.dot.ca.gov/D4/a.stream/playlist.M3U8", WZMEDIA),
+    "https://wzmedia.dot.ca.gov/D4/a.stream/playlist.M3U8",
+    "an http address on the right host is upgraded; the ending is read without regard to case",
+  );
+  for (const bad of [
+    "https://wzmedia.dot.ca.gov.evil.example/D4/a.stream/playlist.m3u8",
+    "https://evil.example/wzmedia.dot.ca.gov/a.m3u8",
+    "https://user:pw@wzmedia.dot.ca.gov/D4/a.m3u8",
+    "https://wzmedia.dot.ca.gov:1935/D4/a.m3u8",
+    "https://wzmedia.dot.ca.gov/D4/a.m3u8?token=abc",
+    "https://wzmedia.dot.ca.gov/D4/a.m3u8#t=1",
+    "https://wzmedia.dot.ca.gov/D4/a.mp4",
+    "https://wzmedia.dot.ca.gov/D4/a.m3u8.exe",
+    "https://wzmedia.dot.ca.gov/a/..%2fb.m3u8",
+    "https://cwwp2.dot.ca.gov/D4/a.m3u8",
+    "rtmp://wzmedia.dot.ca.gov/D4/a.m3u8",
+    "javascript:alert(1)",
+    "Not Reported",
+    "",
+    null,
+    7,
+    undefined,
+  ]) {
+    assert.equal(pinVideoUrl(bad, WZMEDIA), null, String(bad));
+  }
+});
+
+test("parseCaltransCctv: a camera that offers live video carries its playlist address", () => {
+  const withVideo = caltransRow({
+    imageData: {
+      static: {
+        currentImageUpdateFrequency: "5",
+        currentImageURL: "https://cwwp2.dot.ca.gov/data/d4/cctv/image/tv102/tv102.jpg",
+      },
+      streamingVideoURL: PLAYLIST,
+    },
+  });
+  const [camera] = parseCaltransCctv({ data: [withVideo] }, 4);
+  assert.equal(camera?.liveVideoUrl, PLAYLIST);
+});
+
+test("parseCaltransCctv: 'Not Reported', a foreign host or a keyed address means a still picture only", () => {
+  for (const streaming of [
+    "Not Reported",
+    "",
+    "https://evil.example/D4/a.stream/playlist.m3u8",
+    `${PLAYLIST}?key=1`,
+    "https://wzmedia.dot.ca.gov/D4/a.mp4",
+    42,
+    null,
+  ]) {
+    const row = caltransRow({
+      imageData: {
+        static: {
+          currentImageUpdateFrequency: "5",
+          currentImageURL: "https://cwwp2.dot.ca.gov/data/d4/cctv/image/tv102/tv102.jpg",
+        },
+        streamingVideoURL: streaming,
+      },
+    });
+    const [camera] = parseCaltransCctv({ data: [row] }, 4);
+    assert.ok(camera, `the camera is still listed for ${String(streaming)}`);
+    assert.equal("liveVideoUrl" in camera, false, String(streaming));
+  }
+});
+
+test("withoutLiveVideo: drops only the video address, and leaves other cameras as they were", () => {
+  const plain = {
+    id: "a",
+    providerId: "tfl",
+    name: "A",
+    latitude: 1,
+    longitude: 2,
+    imageUrl: "https://example/a.jpg",
+    refreshMinutes: null,
+  } as const;
+  const live = { ...plain, id: "b", providerId: "caltrans", liveVideoUrl: PLAYLIST } as const;
+  const [a, b] = withoutLiveVideo([plain, live]);
+  assert.equal(a, plain);
+  assert.equal("liveVideoUrl" in (b ?? {}), false);
+  assert.equal(b?.id, "b");
+  assert.equal(live.liveVideoUrl, PLAYLIST, "the original is not changed");
 });

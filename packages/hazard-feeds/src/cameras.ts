@@ -119,6 +119,30 @@ export function pinImageUrl(raw: unknown, origin: string): string | null {
   return url.href;
 }
 
+/**
+ * `raw` as a live-video address: an `https` playlist (`.m3u8`) under `origin` (see {@link pinImageUrl}
+ * for what "under" means), with no query or fragment (an address that carries a key or a time limit
+ * would stop working and must not be kept). `null` for anything else.
+ */
+export function pinVideoUrl(raw: unknown, origin: string): string | null {
+  const pinned = pinImageUrl(raw, origin);
+  if (!pinned) return null;
+  const url = new URL(pinned);
+  if (url.search !== "" || url.hash !== "") return null;
+  if (!/\.m3u8$/i.test(url.pathname)) return null;
+  return url.href;
+}
+
+/** The same cameras without their live-video addresses (the switch that turns live video off). */
+export function withoutLiveVideo(cameras: readonly PublicCamera[]): PublicCamera[] {
+  return cameras.map((camera) => {
+    if (camera.liveVideoUrl === undefined) return camera;
+    const withoutVideo: PublicCamera = { ...camera };
+    delete withoutVideo.liveVideoUrl;
+    return withoutVideo;
+  });
+}
+
 function minutes(value: unknown): number | null {
   const n = toNumber(value);
   return n !== null && n > 0 && n <= 24 * 60 ? Math.round(n) : null;
@@ -162,6 +186,11 @@ export function parseCaltransCctv(payload: unknown, district: number): PublicCam
     seen.add(id);
     const place = cleanText(location.nearbyPlace, 60);
     const base = label || `Caltrans district ${district} camera`;
+    // Many Caltrans cameras say "Not Reported" here; those simply keep their still picture.
+    const liveVideoUrl = pinVideoUrl(
+      record(cctv.imageData).streamingVideoURL,
+      CAMERA_PROVIDERS.caltrans.videoOrigin ?? "",
+    );
     out.push(
       camera("caltrans", {
         id,
@@ -170,6 +199,7 @@ export function parseCaltransCctv(payload: unknown, district: number): PublicCam
         longitude,
         imageUrl,
         refreshMinutes: minutes(still.currentImageUpdateFrequency),
+        ...(liveVideoUrl ? { liveVideoUrl } : {}),
       }),
     );
   }
@@ -415,9 +445,10 @@ export interface CaltransVideoStats {
 
 /**
  * Caltrans' feed has an optional `streamingVideoURL` per camera ("Not
- * Reported" where a district does not give one). The Globe shows stills only;
- * this counts what a district offers so a later change to show video starts
- * from facts (how many cameras, which hosts, which format) and not a guess.
+ * Reported" where a district does not give one). The cameras that pass the pinned-host check get a
+ * "Watch live video" button ({@link pinVideoUrl}); this counts everything a district offers, from
+ * any host, so a change in what Caltrans publishes (a new host, another format) shows up in the
+ * logs instead of as buttons quietly disappearing.
  * Reads the same file as {@link parseCaltransCctv}; never throws.
  */
 export function caltransVideoStats(payload: unknown): CaltransVideoStats {

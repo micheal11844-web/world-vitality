@@ -1393,6 +1393,20 @@ export const en = {
   "globe.panel.camera.autoRefresh":
     "{minutes, plural, one {While this is open, the picture reloads by itself about every # minute.} other {While this is open, the picture reloads by itself about every # minutes.}}",
   "globe.panel.camera.reload": "Reload picture",
+  "globe.panel.camera.liveWatch": "Watch live video",
+  "globe.panel.camera.liveStop": "Stop live video",
+  "globe.panel.camera.liveBadge": "Live video",
+  "globe.panel.camera.liveConnecting": "Connecting to the live video…",
+  "globe.panel.camera.liveFailed":
+    "Live video could not be played for this camera right now. The still picture is shown instead.",
+  "globe.panel.camera.liveStopped":
+    "Live video stopped to save data. Press “Watch live video” to continue.",
+  "globe.panel.camera.liveNote":
+    "Live video comes straight from the agency to your device and can use a lot of data, so it stops by itself after {minutes, plural, one {# minute} other {# minutes}}. A delay of several seconds is normal.",
+  "globe.panel.camera.liveAlt": "Live video from the camera {name}",
+  "globe.panel.camera.stillBadgeLive": "Still picture (live video available)",
+  "globe.panel.camera.stillNoteLive":
+    "This is a still picture that can be several minutes old, and it may not show the fire. Live video is available for this camera.",
   "globe.panel.camera.takenAt": "Picture taken at {time} (your time).",
   "globe.panel.camera.openForLatest": "Open for the latest picture",
   "globe.panel.camera.loadedAt":

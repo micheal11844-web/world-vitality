@@ -1,5 +1,10 @@
 export * from "./types.js";
-export { CAMERA_PROVIDERS, CAMERA_PROVIDER_IDS, CAMERA_IMAGE_CSP_SOURCES } from "./providers.js";
+export {
+  CAMERA_PROVIDERS,
+  CAMERA_PROVIDER_IDS,
+  CAMERA_IMAGE_CSP_SOURCES,
+  CAMERA_VIDEO_CSP_SOURCES,
+} from "./providers.js";
 export {
   driveBcPartnerCredit,
   isUsableCoordinate,
@@ -9,6 +14,8 @@ export {
   parseNswCameras,
   parseTflJamCams,
   pinImageUrl,
+  pinVideoUrl,
+  withoutLiveVideo,
   cacheBustedImageUrl,
   autoRefreshMinutes,
   parseLtaTrafficImages,
