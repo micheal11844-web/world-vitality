@@ -1610,3 +1610,43 @@ versions). **Revisit when:** a code-signing certificate exists (the updater then
 Android through Google Play; a version must be forced (the route could add a minimum version). **Rollback:** delete
 `latest.json` from the release (apps are offered nothing), or remove the `tauri-plugin-updater` plugin and the update settings
 and publish a new version.
+
+## Decision #041 — Live video for California cameras (a button, Caltrans' own video host, stops by itself)
+
+**Date:** 2026-12-06 · **Build plan:** v142 · **Runbook:** `docs/runbooks/globe-cameras.md`, "Live video from California"
+
+**Decision:** California cameras that list a live-video address in Caltrans' feed (`streamingVideoURL`, an HLS playlist on
+`wzmedia.dot.ca.gov`) get a **"Watch live video"** button in the camera panel. Pressing it plays the video in the panel;
+the still picture stays the default and the fallback. Other agencies stay stills only (none of them publishes video openly,
+Decision #029). Because the desktop app is a window onto the live site, the Windows and Mac apps get it as soon as the site
+does.
+
+**Why:** the owner asked for real video where an agency offers it. Caltrans is the one open source found that does, and the
+production log (`globe_caltrans_video_offered`) showed 2,197 of 3,443 cameras listing an address, all in one format.
+
+**Safety and cost choices:** (1) Nothing is requested from the video host, and the player library is not even downloaded,
+until the person presses the button. (2) The video goes from Caltrans to the person's device; it does not pass through or
+get stored by World Vitality. (3) One pinned host: the address must be `https`, on `wzmedia.dot.ca.gov`, end in `.m3u8` and
+have no query or fragment, checked when the list is read and again in the panel; the `/globe` page's content-security policy
+(`media-src`, `connect-src`) names that host and nothing else, built from the same table the pinning uses, with a test that
+fails if they disagree. Other pages are not widened. (4) It stops by itself after 5 minutes, when the tab is hidden, on
+"Stop", when the panel closes or another camera opens, because video can use a lot of mobile data and Caltrans' servers are
+shared. (5) A video that does not start in 20 seconds, or hits an error it cannot recover from, goes back to the still with a
+plain message; a broken player is never left on screen. (6) Muted, no credentials, no cookies. (7) A kill switch,
+`GLOBE_LIVE_VIDEO=off` in Vercel, removes every button and every request to the video host at the next list refresh.
+
+**Alternatives considered:** _play automatically when a camera opens_ (rejected: data use and load on Caltrans for every
+glance); _proxy the video through World Vitality_ (rejected: bandwidth cost, and it would make World Vitality the one
+redistributing Caltrans' video); _link to Caltrans' own player page instead_ (kept as the fallback if the host refuses
+other sites, see below); _a video library other than `hls.js`_ (`hls.js` is Apache-2.0, widely used, and loaded only on demand;
+Safari and iPhone use the browser's own player when it cannot run).
+
+**Costs and limits:** one more library (about 190 kB compressed, loaded only on a button press); the `/globe` policy now lists one more
+host.
+
+**Not yet known:** the behaviour of the real `wzmedia.dot.ca.gov` from a browser: whether it allows other sites to play its
+video (cross-origin headers), whether every camera's video plays in every browser, and Caltrans' conditions of use (the
+agency page lists them but they could not be read when this was built). The tests play a recorded sample on a stand-in for
+the host and cover the failure paths. **Revisit when:** the first real test on a PC and a phone shows the host refusing
+(then link out, or switch off); Caltrans or another agency asks for video to stop; another agency publishes an open video
+feed. **Rollback:** set `GLOBE_LIVE_VIDEO=off`, or revert the change.

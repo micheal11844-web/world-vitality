@@ -123,7 +123,9 @@ globalThis.fetch = async (input, init) => {
   if (url.hostname === "cwwp2.dot.ca.gov") {
     if (maybeFail("caltrans") || !/cctvStatusD07/.test(url.pathname))
       return new Response("nope", { status: maybeFail("caltrans") ? 503 : 404 });
-    const cam = (code, name, lat, lon) => ({
+    // TV101 offers live video the way Caltrans lists it (an HLS playlist on its video host); the
+    // others say "Not Reported", which is what many real cameras say. specs/globe-video.cjs plays it.
+    const cam = (code, name, lat, lon, video) => ({
       cctv: {
         index: code,
         inService: "true",
@@ -138,12 +140,19 @@ globalThis.fetch = async (input, init) => {
             currentImageUpdateFrequency: "5",
             currentImageURL: `https://cwwp2.dot.ca.gov/data/d7/cctv/image/${code.toLowerCase()}/${code.toLowerCase()}.jpg`,
           },
+          streamingVideoURL: video ?? "Not Reported",
         },
       },
     });
     return Response.json({
       data: [
-        cam("TV101", "I-405 : Sunset Blvd", 34.095, -118.41),
+        cam(
+          "TV101",
+          "I-405 : Sunset Blvd",
+          34.095,
+          -118.41,
+          "https://wzmedia.dot.ca.gov/D7/TV101_I-405_Sunset.stream/playlist.m3u8",
+        ),
         cam("TV102", "US-101 : Vermont", 34.1, -118.29),
         cam("TV103", "I-10 : far away", 34.05, -117.2),
       ],

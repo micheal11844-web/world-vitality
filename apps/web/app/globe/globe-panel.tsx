@@ -8,11 +8,13 @@ import {
   cacheBustedImageUrl,
   compassPoint,
   emergencyNumberFor,
+  pinVideoUrl,
   type CameraNearPoint,
   type CompassPoint,
 } from "@world-vitality/hazard-feeds";
 import { useI18n } from "../../lib/i18n/i18n-provider";
 import { floodPlace } from "./globe-flood-place";
+import { LIVE_VIDEO_MAX_MS, LivePlayer, type LiveVideoStatus } from "./live-video";
 import {
   FIRE_COLOR,
   FLOOD_COLOR,
@@ -445,7 +447,15 @@ function CameraDetails({ camera, near }: { camera: PublicCamera; near?: CameraNe
   // Singapore puts every new picture at a new address, so the address in the
   // camera list is already out of date: ask the server for the latest one.
   const [latest, setLatest] = useState<{ imageUrl: string; takenAt: string | null } | null>(null);
+  // Live video, for the cameras whose agency publishes it, only once the person asks. The address is
+  // checked again here against the provider's own video host before anything is loaded from it.
+  const [live, setLive] = useState<"off" | "connecting" | "playing" | "failed" | "ended">("off");
   const provider = CAMERA_PROVIDERS[camera.providerId];
+  const liveUrl =
+    camera.liveVideoUrl && provider.videoOrigin
+      ? pinVideoUrl(camera.liveVideoUrl, provider.videoOrigin)
+      : null;
+  const liveOn = live === "connecting" || live === "playing";
   const autoMinutes = autoRefreshMinutes(camera.refreshMinutes);
   const imageSrc = camera.freshAddress
     ? (latest?.imageUrl ?? camera.imageUrl)
@@ -514,7 +524,33 @@ function CameraDetails({ camera, near }: { camera: PublicCamera; near?: CameraNe
           position: "relative",
         }}
       >
-        {failed ? (
+        {liveOn && liveUrl ? (
+          <>
+            <LivePlayer
+              key={liveUrl}
+              url={liveUrl}
+              label={t("globe.panel.camera.liveAlt", { name: camera.name })}
+              onStatus={(status: LiveVideoStatus) => setLive(status)}
+            />
+            {live === "connecting" && (
+              <span
+                role="status"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "grid",
+                  placeItems: "center",
+                  background: "rgba(0, 0, 0, 0.55)",
+                  color: "#fff",
+                  fontSize: "0.875rem",
+                  pointerEvents: "none",
+                }}
+              >
+                {t("globe.panel.camera.liveConnecting")}
+              </span>
+            )}
+          </>
+        ) : failed ? (
           <Text variant="caption" style={{ color: "#fff", padding: "var(--wv-space-md)" }}>
             {t("globe.panel.camera.unavailable")}
           </Text>
@@ -542,7 +578,11 @@ function CameraDetails({ camera, near }: { camera: PublicCamera; near?: CameraNe
             pointerEvents: "none",
           }}
         >
-          {t("globe.panel.camera.stillBadge")}
+          {liveOn
+            ? t("globe.panel.camera.liveBadge")
+            : liveUrl
+              ? t("globe.panel.camera.stillBadgeLive")
+              : t("globe.panel.camera.stillBadge")}
         </span>
       </div>
       <Text
@@ -614,11 +654,35 @@ function CameraDetails({ camera, near }: { camera: PublicCamera; near?: CameraNe
           })}
         </Text>
       </div>
+      {liveUrl && (
+        <div style={sectionStyle}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setLive(liveOn ? "off" : "connecting")}
+          >
+            {liveOn ? t("globe.panel.camera.liveStop") : t("globe.panel.camera.liveWatch")}
+          </Button>
+          <Text
+            variant="caption"
+            role="status"
+            style={{ ...mutedStyle, display: "block", marginTop: "var(--wv-space-xs)" }}
+          >
+            {live === "failed"
+              ? t("globe.panel.camera.liveFailed")
+              : live === "ended"
+                ? t("globe.panel.camera.liveStopped")
+                : t("globe.panel.camera.liveNote", {
+                    minutes: Math.round(LIVE_VIDEO_MAX_MS / 60_000),
+                  })}
+          </Text>
+        </div>
+      )}
       <Text
         variant="caption"
         style={{ ...mutedStyle, display: "block", marginTop: "var(--wv-space-sm)" }}
       >
-        {t("globe.panel.camera.stillNote")}{" "}
+        {liveUrl ? t("globe.panel.camera.stillNoteLive") : t("globe.panel.camera.stillNote")}{" "}
         {t("globe.panel.camera.autoRefresh", { minutes: autoMinutes })}
       </Text>
       <LookAround latitude={camera.latitude} longitude={camera.longitude} />

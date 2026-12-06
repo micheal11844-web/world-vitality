@@ -1,6 +1,7 @@
 import {
   CAMERA_PROVIDER_IDS,
   caltransVideoStats,
+  withoutLiveVideo,
   parseCaltransCctv,
   parseDigitrafficStations,
   parseDriveBcWebcams,
@@ -18,9 +19,10 @@ import { logApplication } from "./logger";
  * (see `packages/hazard-feeds/src/providers.ts` for why these and no others).
  *
  * Only the *lists* come through the server: camera names, positions and the
- * agency's own picture address. The pictures themselves are never fetched,
- * copied or stored here; the viewer's browser loads a picture directly from
- * the agency, and only when that viewer opens a camera.
+ * agency's own picture address (and, for some Caltrans cameras, its live-video
+ * address). The pictures and video themselves are never fetched, copied or stored
+ * here; the viewer's browser loads them directly from the agency, and only when
+ * that viewer opens a camera (and, for video, asks to watch it).
  *
  * Every provider is fetched at the same time, with its own deadline and its
  * own try/catch, so one agency being down only removes that agency. A good
@@ -83,9 +85,10 @@ async function fetchCaltrans(): Promise<PublicCamera[]> {
       of: results.length,
     });
   }
-  // The Globe shows stills only. Caltrans lists a video address for some cameras;
-  // this line says how many, from which hosts and in which format, so a later
-  // decision about showing video starts from facts (docs/runbooks/globe-cameras.md).
+  // Caltrans lists a live-video address for some cameras (`liveVideoUrl` on the ones whose address
+  // passed the pinned-host check). This line says how many the districts offer, from which hosts and
+  // in which format, so a change in what Caltrans publishes shows up in the logs
+  // (docs/runbooks/globe-cameras.md, "Live video from California").
   const hosts = new Set(fulfilled.flatMap((r) => r.video.hosts));
   const extensions = new Set(fulfilled.flatMap((r) => r.video.extensions));
   logApplication.info("globe_caltrans_video_offered", {
@@ -94,7 +97,14 @@ async function fetchCaltrans(): Promise<PublicCamera[]> {
     hosts: [...hosts].slice(0, 10).join(",") || "none",
     extensions: [...extensions].slice(0, 5).join(",") || "none",
   });
-  return cameras;
+  // The switch for live video: `GLOBE_LIVE_VIDEO=off` in the server's settings lists every camera as a
+  // still picture only (the list is rebuilt within minutes of a redeploy). Anything else leaves video on.
+  return liveVideoIsOff() ? withoutLiveVideo(cameras) : cameras;
+}
+
+/** Whether live video has been switched off (`GLOBE_LIVE_VIDEO=off`; docs/runbooks/globe-cameras.md). */
+function liveVideoIsOff(): boolean {
+  return (process.env.GLOBE_LIVE_VIDEO ?? "").trim().toLowerCase() === "off";
 }
 
 export type CameraSources = Record<CameraProviderId, () => Promise<PublicCamera[]>>;
