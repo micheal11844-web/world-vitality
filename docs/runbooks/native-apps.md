@@ -73,7 +73,10 @@ with "Run workflow" and Publish ticked, started by the assistant at the owner's
 request, run 47069166356), 0.3.0 (the first that can update itself; Windows 2.0 MB,
 Mac 3.5 and 3.7 MB, Linux 126 MB, Android 3.4 MB; published 6 Dec 2026 after the owner
 said yes, run 47670018716; install this one by hand once, later versions are offered
-inside the app).
+inside the app), 0.3.1 (tray and alerts with the window closed, Decision #042; Windows
+2.1 MB, Mac 3.7 and 3.9 MB for the update files, Linux 126 MB, Android 3.4 MB; published
+7 Dec 2026 after the owner said yes, run 47801293006; the first release a 0.3.0 app is
+offered inside the app, which makes it the first real test of self-update).
 
 Watch the run on the Actions tab. When all four builds finish, the release
 appears on the Releases page with the files. If any one build fails,
