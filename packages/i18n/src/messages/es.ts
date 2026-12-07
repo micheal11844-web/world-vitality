@@ -212,7 +212,7 @@ export const es: Messages = {
   "notifications.officialEnglishNote":
     "El texto de las alertas oficiales se muestra exactamente como lo emitió el Servicio Meteorológico Nacional, en inglés: no se traduce, para que nada en un mensaje de emergencia pueda alterarse.",
   "notifications.footnote":
-    "World Vitality muestra las alertas oficiales solo mientras lo tienes abierto; todavía no envía notificaciones push, SMS ni correos electrónicos. En una emergencia, sigue las indicaciones de las autoridades locales.",
+    "World Vitality muestra las alertas oficiales solo mientras se está ejecutando: en una pestaña del navegador o en la app de Windows o Mac, que puede seguir en la bandeja del sistema y mostrar una notificación de escritorio si lo permites. Todavía no envía notificaciones push, SMS ni correos electrónicos. En una emergencia, sigue las indicaciones de las autoridades locales.",
   "notifications.msg.someone": "Alguien",
   "notifications.msg.fieldComment.title": "{who} comentó en {field}",
   "notifications.msg.memberAdded.title": "Ahora tienes acceso a {workspace}",
@@ -258,9 +258,9 @@ export const es: Messages = {
   "settings.notifications.heatWatch":
     "Avisarme cuando un satélite detecte calor a menos de 10 km de un lugar que guardé",
   "settings.notifications.heatWatchHelp":
-    "El calor detectado por satélite no es un incendio confirmado: suele ser una quema agrícola o una antorcha de gas. Solo se comprueba mientras World Vitality está abierto y se envía un aviso por lugar al día.",
+    "El calor detectado por satélite no es un incendio confirmado: suele ser una quema agrícola o una antorcha de gas. Solo se comprueba mientras World Vitality se está ejecutando (en una pestaña del navegador o en la app de Windows o Mac, si dejas que siga en segundo plano) y se envía un aviso por lugar al día.",
   "settings.notifications.inAppNote":
-    "Las notificaciones aparecen solo en la aplicación: World Vitality todavía no envía push, SMS ni correos electrónicos, y busca alertas oficiales solo mientras está abierto. Consulta tu",
+    "Las notificaciones aparecen solo en la aplicación: World Vitality todavía no envía push, SMS ni correos electrónicos, y busca alertas oficiales solo mientras se está ejecutando (en una pestaña del navegador o en la app de Windows o Mac, que puede seguir en la bandeja del sistema si lo permites). Consulta tu",
   "settings.notifications.center": "Centro de notificaciones",
   "settings.notifications.save": "Guardar ajustes de notificaciones",
   "settings.notifications.saveFailed":
@@ -1236,7 +1236,7 @@ export const es: Messages = {
   "support.answer.account":
     "En Ajustes puedes cambiar tu idioma, elegir qué alertas recibes, descargar una copia de tus datos y eliminar tu cuenta (eliminarla es permanente). Si olvidaste tu contraseña, usa «¿Olvidaste tu contraseña?» en la página de inicio de sesión y te enviaremos un enlace para restablecerla.",
   "support.answer.alerts":
-    "Tus notificaciones están en el Centro de notificaciones. En Ajustes, en Notificaciones, eliges qué alertas meteorológicas oficiales y avisos de calor recibes. Por ahora aparecen solo dentro de la app, no por correo, SMS ni notificación push, y se comprueban únicamente mientras World Vitality está abierto. Las alertas vienen de fuentes públicas y pueden llegar tarde o incompletas, así que nunca dependas solo de ellas en una emergencia.",
+    "Tus notificaciones están en el Centro de notificaciones. En Ajustes, en Notificaciones, eliges qué alertas meteorológicas oficiales y avisos de calor recibes. Por ahora aparecen solo dentro de la app, no por correo, SMS ni notificación push, y se comprueban únicamente mientras World Vitality se está ejecutando: en una pestaña del navegador o en la app de Windows o Mac, que puede seguir en la bandeja del sistema y mostrar una notificación de escritorio si lo permites. Las alertas vienen de fuentes públicas y pueden llegar tarde o incompletas, así que nunca dependas solo de ellas en una emergencia.",
   "support.answer.globe":
     "El globo es una vista 3D de la Tierra con datos públicos recientes sobre peligros, como detecciones satelitales de incendios, y vistas en vivo de cámaras públicas cerca de algunos incendios. Arrástralo para girarlo, usa la rueda o pellizca para acercar, y toca un marcador para ver detalles. Debes iniciar sesión para abrirlo. El calor detectado por satélite no siempre es un incendio confirmado.",
   "support.answer.workspaces":

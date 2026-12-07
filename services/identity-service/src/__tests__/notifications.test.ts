@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
+  DESKTOP_ALERT_MAX_ITEMS,
+  desktopAlerts,
   fieldCommentNotification,
   groupByTier,
   heatNearPlaceNotification,
@@ -578,4 +580,54 @@ test("an informational-only official-alert setting does not hide heat alerts", (
       .length,
     1,
   );
+});
+
+// ---- desktopAlerts (system notifications in the Windows and Mac app) ----
+
+test("desktopAlerts keeps unread critical and alert hazard notices, critical first then newest", () => {
+  const items = [
+    n({ id: "old-alert", tier: "alert", createdAt: "2026-10-13T08:00:00Z" }),
+    n({ id: "new-alert", tier: "alert", createdAt: "2026-10-13T11:00:00Z" }),
+    n({ id: "crit", tier: "critical", createdAt: "2026-10-13T09:00:00Z" }),
+    n({ id: "heat", source: "heat_watch", tier: "alert", createdAt: "2026-10-13T11:30:00Z" }),
+  ];
+  assert.deepEqual(
+    desktopAlerts(items, NOW).map((a) => a.id),
+    ["crit", "heat", "new-alert", "old-alert"],
+  );
+});
+
+test("desktopAlerts leaves out read, dismissed, informational, teammate and plan notices", () => {
+  const items = [
+    n({ id: "read", tier: "critical", readAt: "2026-10-13T11:00:00Z" }),
+    n({ id: "gone", tier: "critical", dismissedAt: "2026-10-13T11:00:00Z" }),
+    n({ id: "info", tier: "info" }),
+    n({ id: "team", source: "collaboration", tier: "alert" }),
+    n({ id: "bill", source: "billing", tier: "alert" }),
+    n({ id: "kept", tier: "alert" }),
+  ];
+  assert.deepEqual(
+    desktopAlerts(items, NOW).map((a) => a.id),
+    ["kept"],
+  );
+});
+
+test("desktopAlerts says how old each one is, shortens text and caps the list", () => {
+  const long = "Tornado warning ".repeat(40);
+  const first = desktopAlerts(
+    [n({ id: "a", tier: "critical", title: long, body: long, createdAt: "2026-10-13T11:00:00Z" })],
+    NOW,
+  )[0];
+  assert.ok(first);
+  assert.equal(first.ageSeconds, 3600);
+  assert.ok(first.title.length <= 100);
+  assert.ok((first.body ?? "").length <= 200);
+
+  // A time in the future (clock difference) is "just now", never negative.
+  const future = desktopAlerts([n({ createdAt: "2026-10-13T13:00:00Z", tier: "alert" })], NOW)[0];
+  assert.ok(future);
+  assert.equal(future.ageSeconds, 0);
+
+  const many = Array.from({ length: 25 }, (_, i) => n({ id: `n${i}`, tier: "alert" }));
+  assert.equal(desktopAlerts(many, NOW).length, DESKTOP_ALERT_MAX_ITEMS);
 });

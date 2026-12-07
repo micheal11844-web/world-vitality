@@ -30,9 +30,11 @@ export type AlertCheckStatus =
  * at most once per `minGapMs` (default 10 minutes) — called when the
  * bell polls, the Notification Center opens, or the Dashboard loads.
  *
- * **There is no background job.** Alerts are only checked while someone
- * has World Vitality open; nothing is pushed to a phone, SMS or inbox.
- * The Notification Center says so in plain words.
+ * **There is no background job on the server.** Alerts are only checked when
+ * something asks: the bell while someone has World Vitality open in a browser or
+ * the app, or the Windows and Mac app running in the system tray if the person
+ * allowed that (`/api/notifications/recent`, Decision #042). Nothing is pushed to
+ * a phone, SMS or inbox. The Notification Center says so in plain words.
  *
  * Source: the U.S. National Weather Service (`nws-alerts.ts`), U.S. and
  * territories only. Outside coverage, or with no home place, this

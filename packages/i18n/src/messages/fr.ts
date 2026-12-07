@@ -216,7 +216,7 @@ export const fr: Messages = {
   "notifications.officialEnglishNote":
     "Le texte des alertes officielles est affiché exactement tel que le Service météorologique national l’a émis, en anglais : il n’est pas traduit, afin qu’aucun message d’urgence ne puisse être altéré.",
   "notifications.footnote":
-    "World Vitality n’affiche les alertes officielles que lorsque l’application est ouverte — elle n’envoie pas encore de notifications push, SMS ou e-mail. En cas d’urgence, suivez les consignes des autorités locales.",
+    "World Vitality n’affiche les alertes officielles que pendant son exécution : dans un onglet de navigateur, ou dans l’application Windows ou Mac, qui peut rester active dans la zone de notification et afficher une notification sur le bureau si vous l’autorisez. Elle n’envoie pas encore de notifications push, SMS ou e-mail. En cas d’urgence, suivez les consignes des autorités locales.",
   "notifications.msg.someone": "Quelqu’un",
   "notifications.msg.fieldComment.title": "{who} a commenté {field}",
   "notifications.msg.memberAdded.title": "Vous avez maintenant accès à {workspace}",
@@ -263,9 +263,9 @@ export const fr: Messages = {
   "settings.notifications.heatWatch":
     "Me prévenir quand un satellite détecte de la chaleur à moins de 10 km d’un lieu que j’ai enregistré",
   "settings.notifications.heatWatchHelp":
-    "La chaleur détectée par satellite n’est pas un incendie confirmé : c’est souvent un brûlage agricole ou une torchère. Elle n’est vérifiée que lorsque World Vitality est ouvert, et un avis est envoyé par lieu et par jour.",
+    "La chaleur détectée par satellite n’est pas un incendie confirmé : c’est souvent un brûlage agricole ou une torchère. Elle n’est vérifiée que pendant l’exécution de World Vitality (dans un onglet de navigateur, ou dans l’application Windows ou Mac si vous la laissez tourner en arrière-plan), et un avis est envoyé par lieu et par jour.",
   "settings.notifications.inAppNote":
-    "Les notifications apparaissent uniquement dans l’application — World Vitality n’envoie pas encore de push, SMS ou e-mail, et ne vérifie les alertes officielles que lorsqu’elle est ouverte. Consultez votre",
+    "Les notifications apparaissent uniquement dans l’application — World Vitality n’envoie pas encore de push, SMS ou e-mail, et ne vérifie les alertes officielles que pendant son exécution (dans un onglet de navigateur, ou dans l’application Windows ou Mac, qui peut rester active dans la zone de notification si vous l’autorisez). Consultez votre",
   "settings.notifications.center": "Centre de notifications",
   "settings.notifications.save": "Enregistrer les paramètres de notification",
   "settings.notifications.saveFailed":
@@ -1253,7 +1253,7 @@ export const fr: Messages = {
   "support.answer.account":
     "Dans Paramètres, vous pouvez changer de langue, choisir les alertes que vous recevez, télécharger une copie de vos données et supprimer votre compte (la suppression est définitive). Si vous avez oublié votre mot de passe, utilisez « Mot de passe oublié ? » sur la page de connexion et nous vous enverrons un lien de réinitialisation.",
   "support.answer.alerts":
-    "Vos notifications se trouvent dans le Centre de notifications. Dans Paramètres, sous Notifications, vous choisissez les alertes météo officielles et les alertes de chaleur que vous recevez. Pour l’instant, elles s’affichent uniquement dans l’application, pas par e-mail, SMS ni notification push, et ne sont vérifiées que lorsque World Vitality est ouvert. Les alertes viennent de sources publiques et peuvent arriver en retard ou être incomplètes : ne vous fiez jamais à elles seules en cas d’urgence.",
+    "Vos notifications se trouvent dans le Centre de notifications. Dans Paramètres, sous Notifications, vous choisissez les alertes météo officielles et les alertes de chaleur que vous recevez. Pour l’instant, elles s’affichent uniquement dans l’application, pas par e-mail, SMS ni notification push, et ne sont vérifiées que pendant l’exécution de World Vitality : dans un onglet de navigateur, ou dans l’application Windows ou Mac, qui peut rester active dans la zone de notification et afficher une notification sur le bureau si vous l’autorisez. Les alertes viennent de sources publiques et peuvent arriver en retard ou être incomplètes : ne vous fiez jamais à elles seules en cas d’urgence.",
   "support.answer.globe":
     "Le globe est une vue 3D de la Terre avec des données publiques récentes sur les dangers, comme les détections satellites d’incendies, et des vues en direct de caméras publiques près de certains incendies. Faites-le tourner en le faisant glisser, zoomez avec la molette ou en pinçant, et sélectionnez un repère pour les détails. Vous devez être connecté pour l’ouvrir. Une chaleur détectée par satellite n’est pas toujours un incendie confirmé.",
   "support.answer.workspaces":

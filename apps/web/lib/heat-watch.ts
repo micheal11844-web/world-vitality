@@ -22,10 +22,11 @@ import { loadWatchedPlaces } from "./watched-places";
  * notification, at most one per place per day, linking to the Globe on the
  * detection (where the nearest public cameras and the call button are).
  *
- * **There is no background job, same as official alerts.** The check runs while
- * someone has World Vitality open: the header bell calls it every few minutes,
- * and it is skipped unless the last check was 15 minutes ago or more. Nothing is
- * pushed to a phone, SMS or email. On the free Vercel plan a scheduled job can
+ * **There is no background job, same as official alerts.** The check runs when
+ * something asks: the header bell every few minutes while someone has World
+ * Vitality open, or the Windows and Mac app running in the tray if the person
+ * allowed that (Decision #042). It is skipped unless the last check was 15
+ * minutes ago or more. Nothing is pushed to a phone, SMS or email. On the free Vercel plan a scheduled job can
  * run at most once a day, which is too slow to be worth building here.
  *
  * Order of work, and why:

@@ -1650,3 +1650,50 @@ agency page lists them but they could not be read when this was built). The test
 the host and cover the failure paths. **Revisit when:** the first real test on a PC and a phone shows the host refusing
 (then link out, or switch off); Caltrans or another agency asks for video to stop; another agency publishes an open video
 feed. **Rollback:** set `GLOBE_LIVE_VIDEO=off`, or revert the change.
+
+## Decision #042 — The Windows and Mac app can keep running in the tray and show alerts with the window closed (opt-in, no bridge)
+
+**Date:** 2026-12-07 · **Build plan:** v143 · **Runbook:** `docs/runbooks/native-apps.md`, "Alerts with the window closed"
+
+**Context:** Step 3 of the plan the owner agreed on 2026-12-03. Alerts only exist while something asks the site for them (there
+is no background job on the server, and the free Vercel plan allows a scheduled job once a day at most), so "alerts with the
+window closed" needs the app to keep asking. The site's own words said alerts are only checked "while you have it open".
+
+**Decision:** (1) **Opt-in.** Closing the window quits, as before, until a signed-in person is asked once, at the moment it
+matters: "Keep World Vitality running?" The text says alerts come from public sources, can be late or incomplete, exist only
+where there is a source for the person's place, and must not be relied on alone in an emergency. "Quit" is remembered for 30
+days; a person who is not signed in is not asked. (2) **With yes:** closing hides the window; a tray icon (Mac: menu bar) opens
+it again and offers Start when I sign in, Stop running in the background, Quit. Stopping undoes everything and shows the window.
+If the icon cannot be made the window is never hidden. (3) **Every 5 minutes** the app runs a short script inside its own
+signed-in window that calls `GET /api/notifications/recent` and reads the answer back, then shows a system notification for new
+unread **critical or alert** hazard notices (official weather alerts, satellite heat near a saved place) and nothing else.
+(4) **The site gets no new way to call the app** (Decision #039 holds): no commands, no permissions. The app calls the page; the
+page never calls the app. (5) Everything that comes back is untrusted: strict parsing, a size limit, checked ids, text stripped
+of control and direction-override characters and cut to 100/200 characters, ten items read, three shown. (6) A notice is shown
+once (shown ids remembered in a small file with no alert text); one already over 6 hours old when first seen is remembered, not
+shown; nothing is shown while the window is open and in front. (7) Never shown this way: teammate activity and plan or payment
+notices (a notification can appear on a locked screen). (8) The five-language wording that said alerts are only checked "while
+it's open" now says "while it is running (in a browser tab, or in the Windows or Mac app, which can keep running in the tray if
+you allow it)"; the help answer says the same.
+
+**Why the window does the asking and not the app:** the session is two cookies (`wv_session`, and `wv_refresh` for "Remember me"),
+and the refresh token rotates when it is used. An app that sent the cookies itself would have to catch and store the rotated
+cookie, or the window's copy would go stale and the person would be signed out. Letting the window ask means one party owns the
+cookies, and the site's existing middleware refresh works unchanged (the new route sits under its match, and a test checks it).
+The app reads only whether a sign-in cookie exists, to decide whether to ask the opt-in question.
+
+**Alternatives considered:** _give the page a command to show a notification_ (rejected: a door from the site into the app, the
+thing Decision #039 refuses); _the app reads the cookies and calls the site itself_ (rejected: the rotation problem above);
+_a separate token for the app_ (rejected: needs a database change); _the web Notification API in the window_ (not available in
+the Mac web view, and not controllable from outside on Windows); _tray and notifications on by default_ (rejected: an app that
+stays running after its window closes is a surprise); _real push (Firebase, Apple, Windows push services)_ (the right answer for
+phones, needs accounts and a server sender; the next step for the Android app).
+
+**Costs and limits:** the app stays running (small, but it is a process); alerts are only as fresh as the 5-minute ask and the
+15-minute per-person check interval; the notification text is English only; clicking a notification does nothing (the plugin has
+no click handling on a computer); an alert for a place with no source (official alerts are US only so far) never arrives.
+**Not tried on real hardware:** a hidden window staying alive (WebView2, WebKit and App Nap), the notification's name and icon, the
+tray icon, start at sign-in across a restart and a self-update. **Revisit when:** the owner's first real test; real push for the
+phone is built (then the desktop can use the same sender); an official-alert source outside the US is added.
+**Rollback:** make `/api/notifications/recent` answer `{"signedIn":false}`, or ship an app version without the feature; people can
+always "Stop running in the background" from the tray.

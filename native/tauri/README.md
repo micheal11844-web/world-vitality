@@ -40,6 +40,16 @@ native/tauri/
   `src/main.rs`; the site cannot start or answer it. The public key it trusts is
   in `tauri.conf.json`; the private key is a GitHub secret. Setup, how to try it
   and how to pull back a bad update: `docs/runbooks/native-apps.md`, "Self-update".
+- **Can keep running in the tray and show alerts with the window closed** (the
+  version after 0.3.0, only if the person says yes when first closing the window
+  while signed in). Every five minutes it asks the site for the person's unread
+  critical or alert-level hazard notices from inside its own window (the page's
+  own `fetch`, so sign-in and cookie refresh stay the window's business) and shows
+  a system notification for new ones. The rules are `policy/src/alerts.rs`; the
+  tray, close handling and notification code are in `src/main.rs`; the site's part
+  is `/api/notifications/recent`. The site still cannot call into the app.
+  Details, limits and the checklist: `docs/runbooks/native-apps.md`, "Alerts with
+  the window closed"; Decision #042.
 - **Different from the Electron app:**
   - Downloads (the CSV and lesson-plan exports) save to the Downloads folder
     without a Save As window, and a message says where.

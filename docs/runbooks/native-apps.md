@@ -70,7 +70,10 @@ Version history: 0.1.0 (first, Electron everywhere, about 116 MB Windows
 installer; published 7 Nov 2026), 0.2.0 (Windows and Mac on Tauri: Windows 1.3 MB,
 Mac 3.9 and 4.1 MB, Linux 126 MB and Android 3.4 MB as before; published 3 Dec 2026
 with "Run workflow" and Publish ticked, started by the assistant at the owner's
-request, run 47069166356).
+request, run 47069166356), 0.3.0 (the first that can update itself; Windows 2.0 MB,
+Mac 3.5 and 3.7 MB, Linux 126 MB, Android 3.4 MB; published 6 Dec 2026 after the owner
+said yes, run 47670018716; install this one by hand once, later versions are offered
+inside the app).
 
 Watch the run on the Actions tab. When all four builds finish, the release
 appears on the Releases page with the files. If any one build fails,
@@ -150,11 +153,13 @@ links to the downloads.
   review. Proposed, **not built** (Decision #023).
 - **Notifications:** the in-app bell and unread counts work. The Linux app
   lets the site ask to show system notifications (granting works; one has not
-  been seen on a real screen). In the Windows and Mac app the web view decides
-  whether the site may ask; the Mac's web view may not offer system
-  notifications at all (**not tested**). The Android WebView cannot, so the
-  phone app has **no push notifications**. Real push on Android needs Firebase
-  and a server sender; not built.
+  been seen on a real screen). The **Windows and Mac app can keep running in the
+  tray and show a system notification for new critical or alert-level hazard
+  notices with its window closed** if the person allows it (see "Alerts with the
+  window closed" below; from the version after 0.3.0). The page itself still
+  cannot show a system notification in that app. The Android WebView cannot, so
+  the phone app has **no push notifications**. Real push on Android needs
+  Firebase and a server sender; not built.
 - **Camera, microphone and location:** the Linux app refuses them. The site
   uses none of them and its own `Permissions-Policy` header switches all three
   off on every page, which also covers the Windows and Mac app.
@@ -256,6 +261,71 @@ manifest writer and the app's rules have tests; the app compiles on every
 change; the real key pair was checked to match the public key in the app. **Not
 tried until two real versions are published:** the actual download, signature
 check, install and restart on a real Windows PC and Mac.
+
+## Alerts with the window closed (Windows and Mac)
+
+From the version after 0.3.0 (Decision #042). **Off until the person says yes**: the
+first time a signed-in person closes the window, the app asks "Keep World Vitality
+running?" (Keep running / Quit). The question says plainly that alerts come from public
+sources, can arrive late or be incomplete, exist only where World Vitality has a source
+for the person's place, and must never be relied on alone in an emergency. "Quit" quits
+as before and the question comes back after 30 days; not signed in means no question
+and a normal quit.
+
+**With "Keep running":**
+
+- Closing the window only **hides** it. An icon stays in the Windows tray (or the Mac
+  menu bar). Left click opens the window. The menu: **Open World Vitality**, **Start
+  when I sign in to this computer** (a tick box; the app then starts hidden), **Stop
+  running in the background** (undoes all of it, switches start-at-sign-in off and shows
+  the window), **Quit World Vitality**. On a Mac the Dock icon also brings the window back.
+- Every **5 minutes** (first one 20 seconds after the app starts) the app asks the site
+  for the person's alerts **from inside its own signed-in window**: it runs a short
+  script that calls `GET /api/notifications/recent`, the same way the header bell calls
+  its endpoint, and reads the answer back (`policy/src/alerts.rs`; the call is the page's
+  own `fetch`, so the session and the cookie refresh that keeps a "Remember me" person
+  signed in are entirely the window's business). The app never reads the cookies' values
+  or makes its own web requests for this. That is also what keeps it from signing anyone
+  out: a refresh token is only ever used by the window.
+- The route (`apps/web/app/api/notifications/recent/route.ts`) returns only **unread
+  critical or alert-level notices about hazards** (official weather alerts and satellite
+  heat near a saved place), already narrowed by the person's own Settings, with the
+  notice's own words shortened (`desktopAlerts` in `services/identity-service`). It never
+  returns teammate activity or plan and payment notices: a notification can show on a
+  locked screen. Asking also brings the person's official-alert and heat checks up to
+  date (the same work the bell does), which is what lets an alert arrive with no window
+  open. It sits under the `/api/notifications` middleware match on purpose; a test in the
+  policy crate fails if that stops being true.
+- A **new** notice (its id not remembered) shows as a system notification: one notice as
+  "Critical alert: <its title>" or "Alert: <its title>" with its own text; several as
+  "N new alerts" with the titles (three at most, then "and N more"). Critical first. A
+  notice that was already **over 6 hours old** when the app first saw it is remembered but
+  not shown. Nothing is shown while the window is open and in front (the bell does that).
+  Shown ids are remembered in a small file (`background.json` in the app's data folder, no
+  alert text in it) so a restart does not show them again.
+- If nobody is signed in, the tray tooltip says "sign in to get alerts".
+
+**What is trusted:** nothing that comes back. The answer is size-limited and parsed
+strictly; ids are checked; text loses control and direction-override characters and is
+cut to 100/200 characters; at most ten items are read and three shown. The script only
+runs while the window is showing the site's own address. **The site still has no way to
+call into the app** (no commands, no permissions): the app calls the page and reads its
+answer; the page never calls the app. A hacked page could make the app show a
+notification with text of its choosing, no more (it cannot open a link, run a program or
+read a file); that is why the text is limited and the app only asks while the person
+chose background running.
+
+**Switching it off for everyone:** there is no remote switch (the app has no way to
+receive one, on purpose). The site-side switch is to make `/api/notifications/recent`
+answer `{"signedIn":false}` (a change to the route); the app then does nothing.
+
+**Not tried on real hardware:** that a hidden window keeps answering (WebView2 on
+Windows, WebKit on a Mac, including App Nap), that a notification appears with the right
+name and icon (Windows shows the app's name only for an installed copy), that the tray
+icon looks right (a Mac menu bar icon is not a template image), that start-at-sign-in
+works across a restart and the self-update, and what a click on a notification does
+(nothing; the plugin has no click handling on a computer). The notification text is
+English only. Use the checklist below.
 
 ## Making the apps signed (the warnings go away)
 
@@ -363,6 +433,7 @@ Developer account exists.
 | Windows and Mac app: starts            | **Started for real on GitHub's Windows machine (WebView2) and Mac (WebKit, Apple chip)**, pointed at a pretend site: it opens, reaches the site, sends `WorldVitalityDesktop/<version>`, refuses a `file:` address, WebGL and WebGL2 are available, a download the site makes lands in the Downloads folder, and a link to the site's own address opens in the same window. These run in the workflow on every build and block a release if they fail. Those machines are virtual: they say nothing about speed, how the Globe looks, or an Intel Mac. |
 | Windows and Mac app: not tried         | Opening the real site and signing in from the app, the Globe and maps on a real graphics card, printing a report, the Google explanation window, the "You're offline" page, a window dragged between screens, the installer's own screens, WebView2 being installed by the installer on a PC without it, an Intel Mac, and any real user on a real Windows PC or Mac. Use the checklist below.                                                                                                                                                         |
 | Windows and Mac app: self-update       | The website's update route is checked in the browser suite (a normal release list, a hostile manifest, a wrong version, a missing manifest, no app release, GitHub down). The update list writer has 4 tests; the app's rules 4 more. The real signing key was checked against the public key built into the app. **Not tried:** a real download, install and restart between two published versions on a real PC or Mac.                                                                                                                              |
+| Windows and Mac app: background alerts | The rules are 23 unit tests in `policy/src/alerts.rs` (what is read, what is trusted, what is shown, the saved file, when to ask, when to start hidden, that the cookie names and route still match the site) and 3 in `identity-service` (which notices may be shown). The app compiles on all three machines. **Not tried:** anything with a real tray, a real notification or a real hidden window; see "Not tried on real hardware" above.                                                                                                         |
 | Android app                            | **Built and signed successfully on GitHub's builder. Never installed or started** (no phone or emulator here). The offline page, splash and icons in a real phone are unseen.                                                                                                                                                                                                                                                                                                                                                                          |
 | Phone app settings                     | 7 checks of the project files (https only, one permission, no backup, no keys in the repository, icons at every size, address in one place).                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Login page and Settings in the apps    | Tested in a real browser and a real desktop window pretending to be the apps: Google hidden, note shown, "installed" shown.                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -397,3 +468,17 @@ Anything that fails: write down what you did and what you saw.
 9. **Second launch:** start the app twice. The first window comes forward; no
    second window opens.
 10. **Windows only:** press Ctrl and + (and −) to zoom.
+11. **Alerts with the window closed** (needs a version with this feature, signed in with
+    email and password, ideally with a saved place): close the window. A question "Keep
+    World Vitality running?" appears; read it, choose **Keep running**. A notification
+    "World Vitality is still running" appears and a tray icon (Mac: menu bar) exists.
+12. **Tray menu:** left click on the icon opens the window; right click (Mac: click) shows
+    Open, Start when I sign in, Stop running in the background, Quit. Close the window
+    again: it hides, it does not quit.
+13. **A real alert:** with the window hidden, wait for an alert for a saved place (or a
+    heat detection near it). Within about 6 minutes a notification should appear with the
+    alert's own words. Open the app: the bell shows it unread. Note the time between the
+    alert and the notification.
+14. **Start at sign-in:** tick it, sign out of the computer and in again (or restart): the
+    app should start hidden with the tray icon, no window. Then **Stop running in the
+    background**: the window shows, the tray icon goes, and closing the window quits.

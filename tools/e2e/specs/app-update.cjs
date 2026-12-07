@@ -37,6 +37,23 @@ const githubRequests = () =>
 
 (async () => {
   if (SC === "normal") {
+    // The app's other question to the site (alerts with the window closed, Decision #042): an
+    // anonymous caller is told "signed out" with HTTP 200 and nothing is stored, like the bell's.
+    const alertsResponse = await globalThis.fetch(BASE + "/api/notifications/recent", {
+      redirect: "manual",
+    });
+    const alertsBody = await alertsResponse.json().catch(() => null);
+    ok(
+      "the alerts route tells an anonymous caller 'signed out' with a plain 200",
+      alertsResponse.status === 200 && alertsBody?.signedIn === false && !("items" in alertsBody),
+      JSON.stringify(alertsBody),
+    );
+    ok(
+      "the alerts route is never cached",
+      (alertsResponse.headers.get("cache-control") || "").includes("no-store"),
+      alertsResponse.headers.get("cache-control"),
+    );
+
     const win = await ask("windows/x86_64/0.2.0");
     ok(
       "an older Windows app is offered 0.3.0",

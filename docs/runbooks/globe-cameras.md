@@ -346,9 +346,12 @@ from North field, 2 hours ago. This is not a confirmed fire: it may be farm burn
 gas flare. Open the Globe to take a look." Its link opens the Globe with that fire area
 already selected, where the cameras nearby, "Look at the place" and the call button are.
 
-**What it does not do.** It runs **only while someone has the app open** (the bell asks
-every few minutes; the check runs at most every 15 minutes per person). Nothing is pushed
-to a phone, SMS or email, and nobody is woken up. A detection is not a confirmed fire.
+**What it does not do.** It runs **only while something is asking**: the bell while someone
+has the site or app open, or the Windows and Mac app when the person let it keep running in
+the tray (it asks every 5 minutes; the check runs at most every 15 minutes per person; see
+`native-apps.md`, "Alerts with the window closed"). Nothing is pushed to a phone, SMS or
+email, and nobody is woken up (a computer's own desktop notification, from the app, is the
+only exception). A detection is not a confirmed fire.
 Nobody with no saved place gets anything.
 
 **Rules worth knowing.** An `alert`, never `critical`. One per place per day (a dismissed

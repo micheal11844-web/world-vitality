@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { summarize } from "@world-vitality/identity-service";
 import { getSessionUserId } from "../../../../lib/get-session-user-id";
 import { logApplication } from "../../../../lib/logger";
-import { startHeatWatch } from "../../../../lib/heat-watch";
-import { loadInbox, syncOfficialAlerts } from "../../../../lib/notification-sync";
+import { refreshInbox } from "../../../../lib/refresh-inbox";
 
 export const dynamic = "force-dynamic";
 // The satellite-heat check runs after the answer has gone out and may download a
@@ -35,20 +34,7 @@ export async function GET() {
   }
 
   try {
-    try {
-      await syncOfficialAlerts(userId);
-    } catch (err) {
-      // A sync failure must not hide what is already in the inbox.
-      logApplication.error("notification_summary_sync_failed", err);
-    }
-    try {
-      // Satellite heat near the person's saved places: the slow part runs after
-      // this answer is sent (see `heat-watch.ts`), so the bell never waits for it.
-      await startHeatWatch(userId);
-    } catch (err) {
-      logApplication.error("notification_summary_heat_failed", err);
-    }
-    const { visible } = await loadInbox(userId);
+    const visible = await refreshInbox(userId, "notification_summary");
     return NextResponse.json({ signedIn: true, ...summarize(visible) }, { headers: NO_STORE });
   } catch (err) {
     logApplication.error("notification_summary_failed", err);
