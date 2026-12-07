@@ -212,7 +212,7 @@ export const en = {
   "notifications.officialEnglishNote":
     "Official alert text is shown exactly as the National Weather Service issued it, in English — it isn’t translated, so nothing in an emergency message can be altered.",
   "notifications.footnote":
-    "World Vitality shows official alerts only while you have it open — it doesn’t send push, SMS or email notifications yet. For emergencies, follow your local authorities.",
+    "World Vitality shows official alerts only while it is running: in a browser tab, or in the Windows or Mac app, which can keep running in the tray and show a desktop notification if you allow it. It doesn’t send push, SMS or email notifications yet. For emergencies, follow your local authorities.",
   "notifications.msg.someone": "Someone",
   "notifications.msg.fieldComment.title": "{who} commented on {field}",
   "notifications.msg.memberAdded.title": "You now have access to {workspace}",
@@ -256,9 +256,9 @@ export const en = {
   "settings.notifications.heatWatch":
     "Tell me when a satellite sees heat within 10 km of a place I saved",
   "settings.notifications.heatWatchHelp":
-    "Satellite heat is not a confirmed fire: it is often farm burning or a gas flare. It is checked only while World Vitality is open, and one notice is sent per place per day.",
+    "Satellite heat is not a confirmed fire: it is often farm burning or a gas flare. It is checked only while World Vitality is running (in a browser tab, or in the Windows or Mac app if you let it keep running in the background), and one notice is sent per place per day.",
   "settings.notifications.inAppNote":
-    "Notifications appear in the app only — World Vitality doesn’t send push, SMS or email yet, and checks for official alerts only while it’s open. See your",
+    "Notifications appear in the app only — World Vitality doesn’t send push, SMS or email yet, and checks for official alerts only while it’s running (in a browser tab, or in the Windows or Mac app, which can keep running in the tray if you allow it). See your",
   "settings.notifications.center": "Notification Center",
   "settings.notifications.save": "Save notification settings",
   "settings.notifications.saveFailed":
@@ -1209,7 +1209,7 @@ export const en = {
   "support.answer.account":
     "In Settings you can change your language, choose which alerts you get, download a copy of your data, and delete your account (deleting is permanent). If you’ve forgotten your password, use “Forgot password?” on the sign-in page and we’ll send a reset link.",
   "support.answer.alerts":
-    "Your notifications are in the Notification Center. In Settings, under Notifications, you choose which official weather alerts and heat-watch alerts you get. For now they appear inside the app only, not by email, SMS or push, and they are checked only while World Vitality is open. Alerts come from public sources and can arrive late or be incomplete, so never rely on them alone in an emergency.",
+    "Your notifications are in the Notification Center. In Settings, under Notifications, you choose which official weather alerts and heat-watch alerts you get. For now they appear inside the app only, not by email, SMS or push, and they are checked only while World Vitality is running: in a browser tab, or in the Windows or Mac app, which can keep running in the tray and show a desktop notification if you allow it. Alerts come from public sources and can arrive late or be incomplete, so never rely on them alone in an emergency.",
   "support.answer.globe":
     "The Globe is a 3D view of the Earth with recent public hazard data, such as satellite fire detections, and live views from public cameras near some fires. Drag to turn it, scroll or pinch to zoom, and select a marker for details. You need to be signed in to open it. Satellite heat is not always a confirmed fire.",
   "support.answer.workspaces":

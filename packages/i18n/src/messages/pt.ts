@@ -211,7 +211,7 @@ export const pt: Messages = {
   "notifications.officialEnglishNote":
     "O texto dos alertas oficiais é exibido exatamente como o Serviço Meteorológico Nacional o emitiu, em inglês — ele não é traduzido, para que nada em uma mensagem de emergência possa ser alterado.",
   "notifications.footnote":
-    "O World Vitality só mostra alertas oficiais enquanto está aberto — ele ainda não envia notificações push, SMS ou e-mail. Em emergências, siga as orientações das autoridades locais.",
+    "O World Vitality só mostra alertas oficiais enquanto está em execução: em uma aba do navegador ou no aplicativo para Windows ou Mac, que pode continuar na bandeja do sistema e mostrar uma notificação na área de trabalho se você permitir. Ele ainda não envia notificações push, SMS ou e-mail. Em emergências, siga as orientações das autoridades locais.",
   "notifications.msg.someone": "Alguém",
   "notifications.msg.fieldComment.title": "{who} comentou em {field}",
   "notifications.msg.memberAdded.title": "Você agora tem acesso a {workspace}",
@@ -257,9 +257,9 @@ export const pt: Messages = {
   "settings.notifications.heatWatch":
     "Avisar-me quando um satélite detectar calor a menos de 10 km de um lugar que salvei",
   "settings.notifications.heatWatchHelp":
-    "O calor detectado por satélite não é um incêndio confirmado: costuma ser uma queimada agrícola ou um queimador de gás. Ele só é verificado enquanto o World Vitality está aberto, e é enviado um aviso por lugar por dia.",
+    "O calor detectado por satélite não é um incêndio confirmado: costuma ser uma queimada agrícola ou um queimador de gás. Ele só é verificado enquanto o World Vitality está em execução (em uma aba do navegador ou no aplicativo para Windows ou Mac, se você deixar que continue em segundo plano), e é enviado um aviso por lugar por dia.",
   "settings.notifications.inAppNote":
-    "As notificações aparecem somente no aplicativo — o World Vitality ainda não envia push, SMS ou e-mail, e só verifica alertas oficiais enquanto está aberto. Veja o seu",
+    "As notificações aparecem somente no aplicativo — o World Vitality ainda não envia push, SMS ou e-mail, e só verifica alertas oficiais enquanto está em execução (em uma aba do navegador ou no aplicativo para Windows ou Mac, que pode continuar na bandeja do sistema se você permitir). Veja o seu",
   "settings.notifications.center": "Centro de notificações",
   "settings.notifications.save": "Salvar configurações de notificação",
   "settings.notifications.saveFailed":
@@ -1227,7 +1227,7 @@ export const pt: Messages = {
   "support.answer.account":
     "Em Configurações você pode mudar seu idioma, escolher quais alertas recebe, baixar uma cópia dos seus dados e excluir sua conta (a exclusão é permanente). Se esqueceu a senha, use “Esqueceu a senha?” na página de login e enviaremos um link para redefini-la.",
   "support.answer.alerts":
-    "Suas notificações ficam no Centro de notificações. Em Configurações, em Notificações, você escolhe quais alertas meteorológicos oficiais e avisos de calor recebe. Por enquanto eles aparecem apenas dentro do app, não por e-mail, SMS ou push, e só são verificados enquanto o World Vitality está aberto. Os alertas vêm de fontes públicas e podem chegar atrasados ou incompletos, então nunca dependa só deles em uma emergência.",
+    "Suas notificações ficam no Centro de notificações. Em Configurações, em Notificações, você escolhe quais alertas meteorológicos oficiais e avisos de calor recebe. Por enquanto eles aparecem apenas dentro do app, não por e-mail, SMS ou push, e só são verificados enquanto o World Vitality está em execução: em uma aba do navegador ou no aplicativo para Windows ou Mac, que pode continuar na bandeja do sistema e mostrar uma notificação na área de trabalho se você permitir. Os alertas vêm de fontes públicas e podem chegar atrasados ou incompletos, então nunca dependa só deles em uma emergência.",
   "support.answer.globe":
     "O globo é uma visão 3D da Terra com dados públicos recentes sobre perigos, como detecções de incêndio por satélite, e imagens ao vivo de câmeras públicas perto de alguns incêndios. Arraste para girar, use a roda ou o gesto de pinça para dar zoom e selecione um marcador para ver detalhes. É preciso estar conectado para abri-lo. Calor detectado por satélite nem sempre é um incêndio confirmado.",
   "support.answer.workspaces":

@@ -282,6 +282,60 @@ export function summarize(visible: readonly Notification[]): NotificationSummary
   return { unread, criticalUnread };
 }
 
+/** What the desktop app is told about a notification (Decision #042). */
+export interface DesktopAlert {
+  id: string;
+  /** Only the two tiers worth interrupting someone for. */
+  tier: "critical" | "alert";
+  title: string;
+  body: string | null;
+  /** How old the notification is, so the app can skip ones that were already old when it first saw them. */
+  ageSeconds: number;
+}
+
+/** The most the desktop app is told about in one answer (it shows at most three at a time anyway). */
+export const DESKTOP_ALERT_MAX_ITEMS = 10;
+
+/**
+ * The notifications the Windows and Mac app may show as a system notification while its window is
+ * closed: unread, critical or alert tier, and only the ones about hazards (official alerts and
+ * heat near a saved place). Collaboration activity and plan notices are never shown that way: a
+ * notification appears on a locked screen, and money is not for the lock screen. Critical first,
+ * then newest first.
+ *
+ * Takes the already-visible set (`visibleNotifications`), so the person's own settings have
+ * already narrowed it; nothing here can show something their settings hide. The text is the
+ * notification's own, only shortened.
+ */
+export function desktopAlerts(visible: readonly Notification[], now: Date): DesktopAlert[] {
+  const items: { alert: DesktopAlert; created: number }[] = [];
+  for (const n of visible) {
+    if (n.readAt || n.dismissedAt) continue;
+    if (n.tier !== "critical" && n.tier !== "alert") continue;
+    if (n.source !== "official_alert" && n.source !== "heat_watch") continue;
+    const created = Date.parse(n.createdAt);
+    const ageSeconds = Number.isNaN(created)
+      ? 0
+      : Math.max(0, Math.floor((now.getTime() - created) / 1000));
+    items.push({
+      created: Number.isNaN(created) ? now.getTime() : created,
+      alert: {
+        id: n.id,
+        tier: n.tier,
+        title: truncateText(n.title, 100),
+        body: n.body ? truncateText(n.body, 200) : null,
+        ageSeconds,
+      },
+    });
+  }
+  items.sort((a, b) => {
+    const tierA = a.alert.tier === "critical" ? 0 : 1;
+    const tierB = b.alert.tier === "critical" ? 0 : 1;
+    return tierA - tierB || b.created - a.created;
+  });
+  return items.slice(0, DESKTOP_ALERT_MAX_ITEMS).map((item) => item.alert);
+}
+
 /** "5 minutes ago", "2 hours ago", "3 days ago", "just now". Plain, no locale machinery. */
 export function timeAgo(iso: string, now: Date): string {
   const then = Date.parse(iso);

@@ -5,6 +5,8 @@
 //! They are the same rules as the Electron app's `native/desktop/src/navigation.cjs`
 //! and its tests, so Linux (Electron) and Windows and Mac (Tauri) behave alike.
 
+pub mod alerts;
+
 use url::Url;
 
 /// The live site.

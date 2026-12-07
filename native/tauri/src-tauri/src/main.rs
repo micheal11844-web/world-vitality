@@ -6,24 +6,36 @@
 // No Tauri commands are registered and no permissions are granted to the site, so
 // the page being shown has no way to call into the app. The app updates itself from
 // Rust only (see `start_update_checks`): the site cannot start, stop or answer an update.
+// The same holds for alerts with the window closed (see `check_alerts`): the app asks
+// the site, from inside its own window, and reads the answer back; the site never calls in.
 
 // Keeps Windows from opening a console window behind the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{DownloadEvent, NewWindowResponse};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, CloseRequestApi, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::StateFlags;
+use world_vitality_policy::alerts::{self, Poll};
 use world_vitality_policy::{self as policy, Os, Route, Router};
 
 const WINDOW: &str = "main";
 const APP_NAME: &str = "World Vitality";
+const TRAY_ID: &str = "main";
 
 /// The first look for a newer version waits, so starting the app is never slowed down
 /// by it; after that the app looks again every few hours while it stays open.
@@ -107,7 +119,7 @@ fn tell_download_result(app: &AppHandle, saved: Option<PathBuf>, success: bool) 
     });
 }
 
-fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+fn build_window(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
     let app_url = policy::resolve_app_url(std::env::var("WV_APP_URL").ok().as_deref());
     let router = Router::new(&app_url);
     let version = app.package_info().version.to_string();
@@ -127,8 +139,10 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 
     let start = WebviewUrl::App(policy::start_page(&app_url).into());
 
-    WebviewWindowBuilder::new(app, WINDOW, start)
+    let window = WebviewWindowBuilder::new(app, WINDOW, start)
         .title(APP_NAME)
+        // Hidden only when started at sign-in with background running on (see `alerts::start_hidden`).
+        .visible(visible)
         .inner_size(1280.0, 860.0)
         .min_inner_size(800.0, 600.0)
         .center()
@@ -190,7 +204,17 @@ fn build_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
             _ => true,
         })
-        .build()
+        .build()?;
+
+    // Closing the window: with background running on it only hides (the app keeps checking for
+    // alerts from the tray); otherwise it closes and the app quits, as before.
+    let close_app = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            handle_close(&close_app, api);
+        }
+    });
+    Ok(window)
 }
 
 /// Shows a question with two buttons and waits for the answer (`true` for the first).
@@ -304,15 +328,325 @@ fn start_update_checks(app: AppHandle, app_url: &Url) {
     });
 }
 
+// ---------------------------------------------------------------------------------------------
+// Running in the background, and alerts with the window closed (Decision #042).
+// ---------------------------------------------------------------------------------------------
+
+/// What the app remembers between runs about background running (one small file in its data
+/// folder). The rules for it are in `policy::alerts`.
+struct Background {
+    state: Mutex<alerts::State>,
+    path: PathBuf,
+}
+
+impl Background {
+    fn load(path: PathBuf) -> Self {
+        let state = std::fs::read_to_string(&path)
+            .map(|raw| alerts::State::parse(&raw))
+            .unwrap_or_default();
+        Background {
+            state: Mutex::new(state),
+            path,
+        }
+    }
+
+    fn snapshot(&self) -> alerts::State {
+        self.state.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Changes the state and saves it. Not being able to save is not worth bothering the person
+    /// about: the app just asks again next time.
+    fn change(&self, edit: impl FnOnce(&mut alerts::State)) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        edit(&mut state);
+        if let Some(folder) = self.path.parent() {
+            let _ = std::fs::create_dir_all(folder);
+        }
+        let _ = std::fs::write(&self.path, state.to_json());
+    }
+}
+
+fn background(app: &AppHandle) -> tauri::State<'_, Background> {
+    app.state::<Background>()
+}
+
+fn now_seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = main_window(app) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn autostart_enabled(app: &AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+/// Turns "start when I sign in" on or off and returns what it is now.
+fn set_autostart(app: &AppHandle, on: bool) -> bool {
+    let manager = app.autolaunch();
+    let _ = if on {
+        manager.enable()
+    } else {
+        manager.disable()
+    };
+    manager.is_enabled().unwrap_or(false)
+}
+
+/// The icon in the tray (Windows) or menu bar (Mac). Left click opens the window; the menu has
+/// the other things. Not being able to make it is reported to the caller, which then does not
+/// hide the window: a hidden window with no icon would be unreachable.
+fn enable_tray(app: &AppHandle) -> tauri::Result<()> {
+    if app.tray_by_id(TRAY_ID).is_some() {
+        return Ok(());
+    }
+    let open = MenuItem::with_id(app, "open", "Open World Vitality", true, None::<&str>)?;
+    let login = CheckMenuItem::with_id(
+        app,
+        "login",
+        "Start when I sign in to this computer",
+        true,
+        autostart_enabled(app),
+        None::<&str>,
+    )?;
+    let stop = MenuItem::with_id(
+        app,
+        "stop",
+        "Stop running in the background",
+        true,
+        None::<&str>,
+    )?;
+    let quit = MenuItem::with_id(app, "quit", "Quit World Vitality", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &login, &separator, &stop, &quit])?;
+
+    let login_item = login.clone();
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+        .tooltip(APP_NAME)
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "open" => show_main_window(app),
+            "login" => {
+                let now_on = set_autostart(app, !autostart_enabled(app));
+                let _ = login_item.set_checked(now_on);
+            }
+            "stop" => stop_background(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    Ok(())
+}
+
+fn set_tray_tooltip(app: &AppHandle, text: &str) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(text));
+    }
+}
+
+/// "Stop running in the background" from the tray: back to the app behaving as it did before. The
+/// window is shown first so the app is never left running with nothing to click on.
+fn stop_background(app: &AppHandle) {
+    background(app).change(|state| state.background = Some(false));
+    set_autostart(app, false);
+    app.remove_tray_by_id(TRAY_ID);
+    show_main_window(app);
+}
+
+/// The window's close button. With background running on (and the tray icon there to bring the
+/// window back) it only hides. Undecided, and signed in, it asks once. Anything else closes.
+fn handle_close(app: &AppHandle, api: &CloseRequestApi) {
+    let state = background(app).snapshot();
+    if state.running_in_background() {
+        if app.tray_by_id(TRAY_ID).is_some() {
+            api.prevent_close();
+            if let Some(window) = main_window(app) {
+                let _ = window.hide();
+            }
+        }
+        return;
+    }
+    // The cookie check below needs a thread that may wait, so this first check does not look at
+    // cookies: it only skips the question when it would not be asked anyway.
+    if !alerts::should_ask(&state, true, now_seconds()) {
+        return;
+    }
+    api.prevent_close();
+    let app = app.clone();
+    std::thread::spawn(move || ask_to_keep_running(&app));
+}
+
+/// Asked once, when a signed-in person first closes the window: keep running for alerts? Running on
+/// its own thread because it waits for an answer.
+fn ask_to_keep_running(app: &AppHandle) {
+    let app_url = policy::resolve_app_url(std::env::var("WV_APP_URL").ok().as_deref());
+    // Only whether a sign-in cookie exists is looked at, never what is in it.
+    let signed_in = main_window(app)
+        .and_then(|window| window.cookies_for_url(app_url.clone()).ok())
+        .map(|cookies| alerts::is_signed_in(cookies.iter().map(|c| c.name())))
+        .unwrap_or(false);
+    if !signed_in {
+        // Nobody to send alerts to: close as the person asked. Not recorded, so a later close
+        // after signing in still gets the question.
+        app.exit(0);
+        return;
+    }
+    let keep = ask(
+        app,
+        "Keep World Vitality running?",
+        "World Vitality can keep running in the background, with an icon in your system tray, and \
+         show a notification when a new critical or alert-level notice arrives for you, such as an \
+         official weather alert or satellite heat near a place you saved.\n\n\
+         Alerts come from public sources and can arrive late or be incomplete, and they are only \
+         available where World Vitality has a source for your place. Never rely on them alone in an \
+         emergency: follow your local authorities.\n\n\
+         You can stop this any time from the tray icon."
+            .to_string(),
+        "Keep running",
+        "Quit",
+    );
+    if !keep {
+        background(app).change(|state| state.declined_at = Some(now_seconds()));
+        app.exit(0);
+        return;
+    }
+    match enable_tray(app) {
+        Ok(()) => {
+            background(app).change(|state| {
+                state.background = Some(true);
+                state.declined_at = None;
+            });
+            if let Some(window) = main_window(app) {
+                let _ = window.hide();
+            }
+            notify(
+                app,
+                "World Vitality is still running",
+                "Look for its icon in the tray. Click it to open the app again.",
+            );
+        }
+        Err(_) => {
+            // No tray icon means no way back to a hidden window: quit as usual instead.
+            app.exit(0);
+        }
+    }
+}
+
+/// Asks the site for the person's alerts from inside the app's own window and shows a system
+/// notification for new ones. The window's own cookies and cookie refresh do all the signing in;
+/// the app never reads or sends them. See `policy::alerts` for what is trusted (nothing) and shown.
+async fn check_alerts(app: &AppHandle, app_url: &Url) {
+    let Some(window) = main_window(app) else {
+        return;
+    };
+    if window.eval(alerts::start_script(app_url)).is_err() {
+        return;
+    }
+    // The answer arrives in the page a moment later; look a few times before giving up.
+    for _ in 0..6 {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let Some(raw) = read_page_answer(&window).await else {
+            return;
+        };
+        match alerts::parse_poll(&raw) {
+            Poll::Pending => continue,
+            Poll::Alerts(items) => {
+                set_tray_tooltip(app, APP_NAME);
+                handle_alerts(app, &window, &items);
+                return;
+            }
+            Poll::SignedOut => {
+                set_tray_tooltip(app, "World Vitality — sign in to get alerts");
+                return;
+            }
+            Poll::WrongPage | Poll::Failed => return,
+        }
+    }
+}
+
+async fn read_page_answer(window: &WebviewWindow) -> Option<String> {
+    let (sender, receiver) = tokio::sync::oneshot::channel::<String>();
+    let sender = Mutex::new(Some(sender));
+    window
+        .eval_with_callback(alerts::READ_SCRIPT, move |raw| {
+            if let Ok(mut slot) = sender.lock() {
+                if let Some(sender) = slot.take() {
+                    let _ = sender.send(raw);
+                }
+            }
+        })
+        .ok()?;
+    tokio::time::timeout(Duration::from_secs(5), receiver)
+        .await
+        .ok()?
+        .ok()
+}
+
+fn handle_alerts(app: &AppHandle, window: &WebviewWindow, items: &[alerts::Alert]) {
+    let seen: HashSet<String> = background(app).snapshot().seen.into_iter().collect();
+    let plan = alerts::plan(items, &seen);
+    if plan.remember.is_empty() {
+        return;
+    }
+    background(app).change(|state| alerts::remember(&mut state.seen, &plan.remember));
+    // Someone looking at the window already sees the bell: remember, but do not interrupt.
+    let looking = window.is_visible().unwrap_or(false)
+        && window.is_focused().unwrap_or(false)
+        && !window.is_minimized().unwrap_or(false);
+    if looking {
+        return;
+    }
+    if let Some((title, body)) = alerts::toast_text(&plan) {
+        notify(app, &title, &body);
+    }
+}
+
+/// The background loop. It always runs, but only asks while background running is on, so turning
+/// it on or off from the tray needs no restart.
+fn start_alert_checks(app: AppHandle, app_url: Url) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(alerts::FIRST_POLL_AFTER_SECONDS)).await;
+        loop {
+            if background(&app).snapshot().running_in_background() {
+                check_alerts(&app, &app_url).await;
+            }
+            tokio::time::sleep(Duration::from_secs(alerts::POLL_EVERY_SECONDS)).await;
+        }
+    });
+}
+
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // Must be first: a second launch brings the first window forward and quits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = main_window(app) {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }))
         // Remembers the window's size, position and maximised state.
         .plugin(
@@ -322,12 +656,45 @@ fn main() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Rust-side only: no permission is given to the page, so it cannot show a notification
+        // or change the start-at-sign-in setting itself.
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![alerts::BACKGROUND_FLAG]),
+        ))
         .setup(|app| {
-            build_window(app.handle())?;
+            let handle = app.handle();
+            let data_folder = handle
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("world-vitality"));
+            app.manage(Background::load(data_folder.join("background.json")));
+
+            let args: Vec<String> = std::env::args().collect();
+            let hidden = alerts::start_hidden(&args, &background(handle).snapshot());
+            let window = build_window(handle, !hidden)?;
+            if background(handle).snapshot().running_in_background() && enable_tray(handle).is_err()
+            {
+                // No tray icon: never leave the window hidden with nothing to click on.
+                let _ = window.show();
+            }
+
             let app_url = policy::resolve_app_url(std::env::var("WV_APP_URL").ok().as_deref());
-            start_update_checks(app.handle().clone(), &app_url);
+            start_update_checks(handle.clone(), &app_url);
+            start_alert_checks(handle.clone(), app_url);
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("World Vitality could not start");
+
+    app.run(|app_handle, event| {
+        // Mac: clicking the Dock icon while the window is hidden brings it back.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = event {
+            show_main_window(app_handle);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (app_handle, event);
+    });
 }
