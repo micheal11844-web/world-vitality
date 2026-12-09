@@ -335,7 +335,19 @@ English only. Use the checklist below.
 None of this is wired until you own the accounts; every number below is from
 memory, not checked today, so confirm the current price on the vendor's site.
 
-- **Android, permanent key (free, do this first).** Without it every build is
+- **Android, permanent key: DONE (9 Dec 2026).** The owner added the four secrets
+  below with a key the assistant made (never committed); a test build signed the app
+  with it. The key's certificate fingerprint (public, not the key) is **SHA-256
+  `04:AC:82:4B:09:37:58:29:67:57:69:48:E6:59:A0:1B:6E:1D:11:F7:BA:0E:FC:7C:9E:8A:A6:08:0E:19:FB:EC`**;
+  every build prints the fingerprint it was signed with ("Show which key signed the
+  app", in the job summary), so a build that does not match this one was not signed
+  with the owner's key. **One-time cost:** a phone that has an app signed with an
+  older temporary key (0.3.1 and earlier) must uninstall it once; from the first
+  permanent-key version on, new versions install over the old one. The owner keeps
+  the key file and password in a password manager; if they are lost, phones cannot
+  update in place again (a new key means one more uninstall). The section below is how
+  to make a key, kept for when it has to be replaced.
+- **Android, making a permanent key (free).** Without one every build is
   signed with a throwaway key, so a phone must **uninstall** the old app before
   a newer one will install, and Google Play would refuse updates. Make one key
   and keep it safe (lose it and nobody can update in place):

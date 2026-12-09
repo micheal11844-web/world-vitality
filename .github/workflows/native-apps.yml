@@ -372,12 +372,9 @@ jobs:
       - name: Show which key signed the app
         run: |
           set -o pipefail
-          apk="World-Vitality-${{ needs.checks.outputs.version }}.apk"
           apksigner="$(ls "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
-          echo "apksigner: ${apksigner}"
-          "${apksigner}" verify --verbose --print-certs "${apk}" 2>&1 | tee -a "${GITHUB_STEP_SUMMARY}"
-          echo "keytool:"
-          keytool -printcert -jarfile "${apk}" 2>&1 | grep -E "Owner|SHA256" | tee -a "${GITHUB_STEP_SUMMARY}"
+          "${apksigner}" verify --print-certs "World-Vitality-${{ needs.checks.outputs.version }}.apk" \
+            | grep -E "Signer.*certificate (DN|SHA-256 digest)" | tee -a "${GITHUB_STEP_SUMMARY}"
       - uses: actions/upload-artifact@v4
         with:
           name: android
