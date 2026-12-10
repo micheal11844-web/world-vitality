@@ -18,6 +18,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(target_os = "macos")]
+use tauri::menu::MenuItemKind;
+#[cfg(not(target_os = "macos"))]
+use tauri::menu::Submenu;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{DownloadEvent, NewWindowResponse};
@@ -42,8 +46,17 @@ const TRAY_ID: &str = "main";
 const FIRST_UPDATE_CHECK_AFTER: Duration = Duration::from_secs(30);
 const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
+/// Ids of the items in the app's own menu (the tray menu has its own, see `enable_tray`).
+const MENU_CHECK_UPDATES: &str = "check-for-updates";
+#[cfg(not(target_os = "macos"))]
+const MENU_ABOUT: &str = "about";
+
 /// One explanation at a time: a Google sign-in can start several navigations.
 static EXPLAINING: AtomicBool = AtomicBool::new(false);
+
+/// One look for a newer version at a time: the regular one and one the person asks for from the
+/// Help menu must not run (or ask their question) on top of each other.
+static CHECKING_FOR_UPDATE: AtomicBool = AtomicBool::new(false);
 
 fn open_in_browser(target: &str) {
     // Only addresses the policy has already accepted (https or mailto) get here.
@@ -232,26 +245,154 @@ fn ask(app: &AppHandle, title: &str, message: String, yes: &str, no: &str) -> bo
     dialog.blocking_show()
 }
 
-/// Looks for a newer version once. Not finding one, or not being able to look (offline,
-/// the site busy), is quiet: nobody needs to hear about it. A newer version is offered
-/// with a plain question; "Later" is remembered until the app is started again.
-async fn check_for_update(app: &AppHandle, endpoint: &Url, declined: &Arc<Mutex<Option<String>>>) {
+/// Where to look for a newer version, and the version the person last said "Later" to.
+struct Updates {
+    /// `None` when this copy does not update itself (see `policy::updates_enabled`).
+    endpoint: Option<Url>,
+    declined: Arc<Mutex<Option<String>>>,
+}
+
+impl Updates {
+    fn new(app_url: &Url) -> Self {
+        let endpoint = if policy::updates_enabled(app_url) {
+            Url::parse(&policy::update_endpoint(app_url)).ok()
+        } else {
+            None
+        };
+        Updates {
+            endpoint,
+            declined: Arc::new(Mutex::new(None)),
+        }
+    }
+}
+
+/// Who started a look for a newer version. The regular background look stays quiet unless there
+/// is something to offer; one the person asked for from the Help menu always answers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Check {
+    Background,
+    Asked,
+}
+
+/// Clears `CHECKING_FOR_UPDATE` when a look ends, however it ends.
+struct CheckingGuard;
+
+impl Drop for CheckingGuard {
+    fn drop(&mut self) {
+        CHECKING_FOR_UPDATE.store(false, Ordering::SeqCst);
+    }
+}
+
+/// A short message with an OK button; waits until it is closed (not for the main thread).
+fn tell(app: &AppHandle, title: &str, message: String) {
+    let mut dialog = app
+        .dialog()
+        .message(message)
+        .title(title)
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::Ok);
+    if let Some(window) = main_window(app) {
+        dialog = dialog.parent(&window);
+    }
+    dialog.blocking_show();
+}
+
+async fn say(app: &AppHandle, title: &str, message: String) {
+    let app = app.clone();
+    let title = title.to_string();
+    let _ = tauri::async_runtime::spawn_blocking(move || tell(&app, &title, message)).await;
+}
+
+/// The message with a button to the downloads page, for when the app cannot update itself.
+async fn offer_downloads_page(app: &AppHandle, title: &str, message: &str) {
+    let question_app = app.clone();
+    let title = title.to_string();
+    let message = message.to_string();
+    let get_it = tauri::async_runtime::spawn_blocking(move || {
+        ask(
+            &question_app,
+            &title,
+            message,
+            "Open the downloads page",
+            "Not now",
+        )
+    })
+    .await
+    .unwrap_or(false);
+    if get_it {
+        open_in_browser(policy::DOWNLOADS_URL);
+    }
+}
+
+/// Looks for a newer version once. In the background, not finding one, or not being able to
+/// look (offline, the site busy), is quiet: nobody needs to hear about it. When the person asked
+/// from the Help menu, every outcome gets an answer. A newer version is offered with a plain
+/// question; "Later" is remembered until the app is started again (and a person who asks again
+/// is asked again).
+async fn check_for_update(
+    app: &AppHandle,
+    endpoint: &Url,
+    declined: &Arc<Mutex<Option<String>>>,
+    how: Check,
+) {
+    let asked = how == Check::Asked;
+    if CHECKING_FOR_UPDATE.swap(true, Ordering::SeqCst) {
+        if asked {
+            say(
+                app,
+                APP_NAME,
+                "A look for a new version is already under way. Please try again in a moment."
+                    .to_string(),
+            )
+            .await;
+        }
+        return;
+    }
+    let _guard = CheckingGuard;
+
+    let could_not_look = "The app couldn’t check for a new version just now. Please check that you are online and try again in a little while.".to_string();
     let updater = match app
         .updater_builder()
         .endpoints(vec![endpoint.clone()])
         .and_then(|builder| builder.build())
     {
         Ok(updater) => updater,
-        Err(_) => return,
+        Err(_) => {
+            if asked {
+                say(app, APP_NAME, could_not_look).await;
+            }
+            return;
+        }
     };
     let update = match updater.check().await {
         Ok(Some(update)) => update,
-        _ => return,
+        Ok(None) => {
+            if asked {
+                say(
+                    app,
+                    APP_NAME,
+                    format!(
+                        "You have the newest version ({}).",
+                        app.package_info().version
+                    ),
+                )
+                .await;
+            }
+            return;
+        }
+        Err(_) => {
+            if asked {
+                say(app, APP_NAME, could_not_look).await;
+            }
+            return;
+        }
     };
 
-    let already_declined = declined.lock().ok().and_then(|d| d.clone());
-    if !policy::should_offer_update(&update.version, already_declined.as_deref()) {
-        return;
+    if !asked {
+        let already_declined = declined.lock().ok().and_then(|d| d.clone());
+        if !policy::should_offer_update(&update.version, already_declined.as_deref()) {
+            return;
+        }
     }
 
     let question_app = app.clone();
@@ -288,44 +429,107 @@ async fn check_for_update(app: &AppHandle, endpoint: &Url, declined: &Arc<Mutex<
             if let Some(window) = &window {
                 let _ = window.set_title(APP_NAME);
             }
-            let failure_app = app.clone();
-            let get_it = tauri::async_runtime::spawn_blocking(move || {
-                ask(
-                    &failure_app,
-                    "The update didn’t install",
-                    "Your copy still works as before. You can get the newest version from the downloads page."
-                        .to_string(),
-                    "Open the downloads page",
-                    "Not now",
-                )
-            })
-            .await
-            .unwrap_or(false);
-            if get_it {
-                open_in_browser(policy::DOWNLOADS_URL);
-            }
+            offer_downloads_page(
+                app,
+                "The update didn’t install",
+                "Your copy still works as before. You can get the newest version from the downloads page.",
+            )
+            .await;
         }
     }
 }
 
 /// Starts the background look for updates (only against a secure site, see
 /// `policy::updates_enabled`). Everything runs in Rust; no page can call it.
-fn start_update_checks(app: AppHandle, app_url: &Url) {
-    if !policy::updates_enabled(app_url) {
-        return;
-    }
-    let endpoint = match Url::parse(&policy::update_endpoint(app_url)) {
-        Ok(endpoint) => endpoint,
-        Err(_) => return,
+fn start_update_checks(app: AppHandle) {
+    let (endpoint, declined) = {
+        let updates = app.state::<Updates>();
+        (updates.endpoint.clone(), updates.declined.clone())
     };
-    let declined: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let Some(endpoint) = endpoint else {
+        return;
+    };
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_UPDATE_CHECK_AFTER).await;
         loop {
-            check_for_update(&app, &endpoint, &declined).await;
+            check_for_update(&app, &endpoint, &declined, Check::Background).await;
             tokio::time::sleep(UPDATE_CHECK_EVERY).await;
         }
     });
+}
+
+/// "Check for updates…" in the Help menu: looks now and always answers.
+fn check_for_updates_now(app: &AppHandle) {
+    let (endpoint, declined) = {
+        let updates = app.state::<Updates>();
+        (updates.endpoint.clone(), updates.declined.clone())
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match endpoint {
+            Some(endpoint) => check_for_update(&app, &endpoint, &declined, Check::Asked).await,
+            None => {
+                offer_downloads_page(
+                    &app,
+                    APP_NAME,
+                    "This copy of the app isn’t set up to update itself. You can get the newest version from the downloads page.",
+                )
+                .await
+            }
+        }
+    });
+}
+
+/// The app's own menu. Mac keeps its standard menu (About with the version, Edit with copy and
+/// paste, Window, ...) and gets "Check for updates…" in Help. Windows has no menu bar otherwise,
+/// so it gets a small one with Help only. Nothing here is reachable from the page.
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let check = MenuItem::with_id(
+        app,
+        MENU_CHECK_UPDATES,
+        "Check for updates…",
+        true,
+        None::<&str>,
+    )?;
+    #[cfg(target_os = "macos")]
+    {
+        let menu = Menu::default(app)?;
+        if let Some(MenuItemKind::Submenu(help)) = menu.get(tauri::menu::HELP_SUBMENU_ID) {
+            help.append(&check)?;
+        }
+        Ok(menu)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let about = MenuItem::with_id(
+            app,
+            MENU_ABOUT,
+            format!("About {APP_NAME}"),
+            true,
+            None::<&str>,
+        )?;
+        let help = Submenu::with_items(app, "&Help", true, &[&about, &check])?;
+        Menu::with_items(app, &[&help])
+    }
+}
+
+/// "About World Vitality" (Windows; the Mac menu already has its own): the version number, which
+/// is what a person needs to say which copy they have.
+#[cfg(not(target_os = "macos"))]
+fn show_about(app: &AppHandle) {
+    let version = app.package_info().version.to_string();
+    let mut dialog = app
+        .dialog()
+        .message(format!(
+            "Version {version}\n\nThis app shows the live World Vitality website, so the website changes by itself. The app itself updates when a new version is offered; use Help, then Check for updates, to look now."
+        ))
+        .title(format!("About {APP_NAME}"))
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::Ok);
+    if let Some(window) = main_window(app) {
+        dialog = dialog.parent(&window);
+    }
+    dialog.show(|_| {});
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -644,6 +848,13 @@ fn start_alert_checks(app: AppHandle, app_url: Url) {
 
 fn main() {
     let app = tauri::Builder::default()
+        .menu(build_menu)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            MENU_CHECK_UPDATES => check_for_updates_now(app),
+            #[cfg(not(target_os = "macos"))]
+            MENU_ABOUT => show_about(app),
+            _ => {}
+        })
         // Must be first: a second launch brings the first window forward and quits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
@@ -681,7 +892,8 @@ fn main() {
             }
 
             let app_url = policy::resolve_app_url(std::env::var("WV_APP_URL").ok().as_deref());
-            start_update_checks(handle.clone(), &app_url);
+            app.manage(Updates::new(&app_url));
+            start_update_checks(handle.clone());
             start_alert_checks(handle.clone(), app_url);
             Ok(())
         })

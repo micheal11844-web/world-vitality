@@ -40,6 +40,9 @@ native/tauri/
   `src/main.rs`; the site cannot start or answer it. The public key it trusts is
   in `tauri.conf.json`; the private key is a GitHub secret. Setup, how to try it
   and how to pull back a bad update: `docs/runbooks/native-apps.md`, "Self-update".
+  A person can also ask by hand: **Help, then Check for updates…** (and Windows has
+  **About World Vitality**, which shows the version). Mac keeps its standard menu with
+  the item added to Help. The menu is built in Rust (`build_menu`); the page cannot reach it.
 - **Can keep running in the tray and show alerts with the window closed** (the
   version after 0.3.0, only if the person says yes when first closing the window
   while signed in). Every five minutes it asks the site for the person's unread

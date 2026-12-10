@@ -192,6 +192,17 @@ starts and then every six hours while it stays open. If there is one it asks
 is remembered until the app is started again. If the install fails it says so,
 the old copy keeps working, and it offers the downloads page.
 
+**Asking by hand (apps after 0.3.1):** **Help, then Check for updates…** looks right
+away and always answers: the same "Install and restart / Later" question, "You have the
+newest version (x.y.z)", or "couldn't check just now". A person who asks again is asked
+again even after saying "Later". On Windows the app has no other menu, so it shows a
+small menu bar with **Help** only (About World Vitality, which shows the version, and
+Check for updates…); on a Mac the item is in the standard Help menu and the standard
+About window shows the version. A copy that cannot update itself (a test setup with a
+non-secure site address) offers the downloads page instead. An app from before 0.3.0
+has none of this: it is installed over by hand once (the downloads page, or the
+release page of 0.3.0 or newer).
+
 **How it works**
 
 - The app asks the website, not GitHub:
@@ -497,3 +508,8 @@ Anything that fails: write down what you did and what you saw.
 14. **Start at sign-in:** tick it, sign out of the computer and in again (or restart): the
     app should start hidden with the tray icon, no window. Then **Stop running in the
     background**: the window shows, the tray icon goes, and closing the window quits.
+15. **Help menu (apps after 0.3.1):** Windows shows a **Help** menu bar; **About World
+    Vitality** shows the version number; **Check for updates…** answers "You have the
+    newest version (x.y.z)" when current, and offers "Install and restart / Later" when a
+    newer one is published. On a Mac it is in the standard Help menu, and copy and paste
+    in the page still work (the standard Edit menu is kept).
