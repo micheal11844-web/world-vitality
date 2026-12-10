@@ -102,6 +102,11 @@ export class CameraIndex {
  * and then each provider is limited to `maxPerProvider`, thinned evenly (every
  * n-th camera) rather than cut off, so a provider is not drawn only where its
  * list happens to start. Cameras are never altered.
+ *
+ * A camera with live video is the one worth finding, so it is preferred: where a cell holds both
+ * kinds, the one with video is kept, and when a provider is over its limit the cameras with live
+ * video are kept first (all of them, up to the limit) and the rest are thinned to fill what is
+ * left. A provider with no live video is thinned exactly as before.
  */
 export function thinCameras(
   cameras: readonly PublicCamera[],
@@ -110,25 +115,47 @@ export function thinCameras(
     maxPerProvider = 600,
   }: { cellDegrees?: number; maxPerProvider?: number } = {},
 ): PublicCamera[] {
-  const seenCells = new Set<string>();
-  const byProvider = new Map<string, PublicCamera[]>();
+  const hasVideo = (camera: PublicCamera) =>
+    typeof camera.liveVideoUrl === "string" && camera.liveVideoUrl.length > 0;
+  // One camera per cell, in the order the cells were first seen. A camera with video takes the
+  // place of a picture-only one in the same cell (the cell keeps its position in the order).
+  const byCell = new Map<string, PublicCamera>();
   for (const camera of cameras) {
     const cell = `${Math.floor(camera.latitude / cellDegrees)}:${Math.floor(camera.longitude / cellDegrees)}`;
-    if (seenCells.has(cell)) continue;
-    seenCells.add(cell);
+    const kept = byCell.get(cell);
+    if (kept === undefined || (!hasVideo(kept) && hasVideo(camera))) byCell.set(cell, camera);
+  }
+  const byProvider = new Map<string, PublicCamera[]>();
+  for (const camera of byCell.values()) {
     const list = byProvider.get(camera.providerId);
     if (list) list.push(camera);
     else byProvider.set(camera.providerId, [camera]);
   }
+  const spread = (list: readonly PublicCamera[], count: number): PublicCamera[] => {
+    const picked: PublicCamera[] = [];
+    for (let i = 0; i < count; i += 1) {
+      picked.push(list[Math.floor((i * list.length) / count)] as PublicCamera);
+    }
+    return picked;
+  };
   const out: PublicCamera[] = [];
   for (const list of byProvider.values()) {
     if (list.length <= maxPerProvider) {
       out.push(...list);
       continue;
     }
-    for (let i = 0; i < maxPerProvider; i += 1) {
-      out.push(list[Math.floor((i * list.length) / maxPerProvider)] as PublicCamera);
+    const live = list.filter(hasVideo);
+    if (live.length >= maxPerProvider) {
+      out.push(...spread(live, maxPerProvider));
+      continue;
     }
+    out.push(
+      ...live,
+      ...spread(
+        list.filter((c) => !hasVideo(c)),
+        maxPerProvider - live.length,
+      ),
+    );
   }
   return out;
 }

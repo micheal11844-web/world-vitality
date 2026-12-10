@@ -3,11 +3,13 @@
 import { useI18n } from "../../lib/i18n/i18n-provider";
 import { floodPlace } from "./globe-flood-place";
 import {
-  CAMERA_COLOR,
   FIRE_WITH_CAMERA_RING,
   FIRE_WITH_CAMERA_RING_EXTRA_PX,
   FLOOD_COLOR,
+  LIVE_CAMERA_EXTRA_PX,
   SELECTED_COLOR,
+  cameraHasLiveVideo,
+  cameraMarkerColor,
   fireHasCamera,
   fireMarkerColor,
   fireMarkerSize,
@@ -72,6 +74,7 @@ export function GlobePreview({
     color: string,
     label: string,
     ring = false,
+    liveVideo = false,
   ) => {
     const selected = isSelected(kind, id);
     const px = selected ? size + 6 : size;
@@ -87,6 +90,7 @@ export function GlobePreview({
         aria-pressed={selected}
         data-marker-kind={kind}
         data-has-camera={ring ? "true" : undefined}
+        data-live-video={liveVideo ? "true" : undefined}
         onClick={() => onSelect?.({ kind, id })}
         style={{
           position: "absolute",
@@ -173,16 +177,24 @@ export function GlobePreview({
             }}
           />
         ))}
-        {cameras.map((camera) =>
-          marker(
-            "camera",
-            camera.id,
-            camera.latitude,
-            camera.longitude,
-            9,
-            CAMERA_COLOR,
-            t("globe.marker.camera", { name: camera.name }),
-          ),
+        {/* Picture-only cameras first, then the ones with live video (pink, a little larger), so
+            the pink dots are drawn over the mint ones. */}
+        {[false, true].flatMap((live) =>
+          cameras
+            .filter((camera) => cameraHasLiveVideo(camera) === live)
+            .map((camera) =>
+              marker(
+                "camera",
+                camera.id,
+                camera.latitude,
+                camera.longitude,
+                live ? 9 + LIVE_CAMERA_EXTRA_PX : 9,
+                cameraMarkerColor(camera),
+                t(live ? "globe.marker.liveCamera" : "globe.marker.camera", { name: camera.name }),
+                false,
+                live,
+              ),
+            ),
         )}
         {floods.map((flood) =>
           marker(

@@ -1356,9 +1356,11 @@ export const en = {
   "globe.watch.failed": "Fire detections and cameras could not be loaded right now.",
   "globe.legend.fire": "Satellite heat detection",
   "globe.legend.camera": "Public camera",
+  "globe.legend.liveCamera": "Public camera with live video",
   "globe.legend.fireWithCamera": "Heat detection with a public camera nearby",
   "globe.marker.fire": "Satellite heat detection at {latitude}, {longitude}",
   "globe.marker.camera": "Public camera: {name}",
+  "globe.marker.liveCamera": "Public camera with live video: {name}",
   "globe.marker.fireWithCamera":
     "Satellite heat detection at {latitude}, {longitude}, with {cameras, plural, one {# public camera} other {# public cameras}} nearby",
   "globe.panel.label": "Details",

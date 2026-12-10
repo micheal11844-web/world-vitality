@@ -1334,9 +1334,11 @@ export const ar: Messages = {
   "globe.watch.failed": "تعذّر تحميل رصد الحرائق والكاميرات الآن.",
   "globe.legend.fire": "رصد حرارة بالأقمار الصناعية",
   "globe.legend.camera": "كاميرا عامة",
+  "globe.legend.liveCamera": "كاميرا عامة مع بث مباشر",
   "globe.legend.fireWithCamera": "رصد حرارة مع كاميرا عامة قريبة",
   "globe.marker.fire": "رصد حرارة بالأقمار الصناعية عند {latitude}، {longitude}",
   "globe.marker.camera": "كاميرا عامة: {name}",
+  "globe.marker.liveCamera": "كاميرا عامة مع بث مباشر: {name}",
   "globe.marker.fireWithCamera":
     "رصد حرارة بالأقمار الصناعية عند {latitude}، {longitude}. الكاميرات العامة القريبة: {cameras}",
   "globe.panel.label": "التفاصيل",

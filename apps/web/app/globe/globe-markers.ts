@@ -4,7 +4,10 @@ import {
   FIRE_WITH_CAMERA_RING,
   FIRE_WITH_CAMERA_RING_EXTRA_PX,
   FLOOD_COLOR,
+  LIVE_CAMERA_COLOR,
+  LIVE_CAMERA_EXTRA_PX,
   SELECTED_COLOR,
+  cameraHasLiveVideo,
   fireHasCamera,
   fireMarkerColor,
   fireMarkerSize,
@@ -61,7 +64,8 @@ interface Entry {
  * has a faint ring around it. The rings are added first, so they sit under every dot, and
  * they have no id, so a click never lands on one.
  *
- * Cameras are added next, then floods, then fires, so a fire is drawn on top
+ * Cameras are added next (a camera with live video is pink and a little larger, and drawn over
+ * the plain mint ones), then floods, then fires, so a fire is drawn on top
  * where they overlap. Marker ids are `fire:<id>` / `flood:<id>` / `camera:<id>`.
  */
 export function addMarkerLayer(
@@ -93,6 +97,7 @@ export function addMarkerLayer(
   };
   const ringColor = colorOf(FIRE_WITH_CAMERA_RING);
   const cameraColor = colorOf(CAMERA_COLOR);
+  const liveCameraColor = colorOf(LIVE_CAMERA_COLOR);
   const floodColor = colorOf(FLOOD_COLOR);
   const selectedColor = colorOf(SELECTED_COLOR);
   // Far away, dots shrink so thousands of them do not smear into one patch.
@@ -129,15 +134,20 @@ export function addMarkerLayer(
       scaleByDistance: scale,
     });
   }
-  for (const camera of cameras) {
-    add(
-      `camera:${camera.id}`,
-      camera.latitude,
-      camera.longitude,
-      CAMERA_SIZE,
-      cameraColor,
-      CAMERA_FLY_HEIGHT_M,
-    );
+  // Picture-only cameras first and cameras with live video after them, so the pink dots sit on top
+  // of the mint ones where they overlap (the live ones are the ones worth finding).
+  for (const live of [false, true]) {
+    for (const camera of cameras) {
+      if (cameraHasLiveVideo(camera) !== live) continue;
+      add(
+        `camera:${camera.id}`,
+        camera.latitude,
+        camera.longitude,
+        live ? CAMERA_SIZE + LIVE_CAMERA_EXTRA_PX : CAMERA_SIZE,
+        live ? liveCameraColor : cameraColor,
+        CAMERA_FLY_HEIGHT_M,
+      );
+    }
   }
   for (const flood of floods) {
     add(
