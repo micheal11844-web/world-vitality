@@ -154,3 +154,45 @@ test("thinCameras: one per cell, per-provider cap spread evenly, nothing altered
   assert.ok(thinned.every((c) => many.includes(c)));
   assert.equal(thinCameras([]).length, 0);
 });
+
+const video = (c: PublicCamera): PublicCamera => ({
+  ...c,
+  liveVideoUrl: "https://wzmedia.dot.ca.gov/D7/x.stream/playlist.m3u8",
+});
+
+test("thinCameras: where a cell holds a camera with live video and one without, the one with video is kept", () => {
+  const plain = cam("plain", "caltrans", 34.0101, -118.21);
+  const live = video(cam("live", "caltrans", 34.0102, -118.211));
+  assert.deepEqual(
+    thinCameras([plain, live]).map((c) => c.id),
+    ["live"],
+  );
+  assert.deepEqual(
+    thinCameras([live, plain]).map((c) => c.id),
+    ["live"],
+  );
+});
+
+test("thinCameras: over the per-provider limit, cameras with live video are kept first", () => {
+  const many: PublicCamera[] = [];
+  for (let i = 0; i < 200; i += 1) {
+    const camera = cam(`c${i}`, "caltrans", 30 + i * 0.1, -120);
+    // Ten with video, scattered over the list (every 20th, none of them at a spread position by luck).
+    many.push(i % 20 === 7 ? video(camera) : camera);
+  }
+  const thinned = thinCameras(many, { maxPerProvider: 50 });
+  assert.equal(thinned.length, 50);
+  assert.equal(new Set(thinned.map((c) => c.id)).size, 50, "no camera is listed twice");
+  const live = thinned.filter((c) => c.liveVideoUrl !== undefined);
+  assert.equal(live.length, 10, "every camera with live video is kept");
+  assert.ok(
+    thinned.every((c) => many.includes(c)),
+    "nothing is altered",
+  );
+
+  // More cameras with video than the limit: the limit still holds, spread over them.
+  const allLive = many.map((c) => (c.liveVideoUrl === undefined ? video(c) : c));
+  const capped = thinCameras(allLive, { maxPerProvider: 20 });
+  assert.equal(capped.length, 20);
+  assert.ok(capped.every((c) => c.liveVideoUrl !== undefined));
+});

@@ -57,13 +57,29 @@ export type GlobeSelection =
  * - `FIRE_WITH_CAMERA_COLOR`: a heat detection with at least one public camera within
  *   `NEARBY_CAMERA_RADIUS_KM`, so its details can show a picture. It also gets a ring (see
  *   `FIRE_WITH_CAMERA_RING`), so the difference never rests on colour alone.
- * - `CAMERA_COLOR`: a public camera itself.
+ * - `CAMERA_COLOR`: a public camera itself (a still picture only).
+ * - `LIVE_CAMERA_COLOR`: a public camera whose agency also publishes live video. It is also drawn
+ *   `LIVE_CAMERA_EXTRA_PX` larger, so the difference never rests on colour alone.
  */
 export const FIRE_COLOR: string = globeMarkerColors.fire;
 export const FIRE_WITH_CAMERA_COLOR: string = globeMarkerColors.fireWithCamera;
 export const FLOOD_COLOR: string = globeMarkerColors.flood;
 export const CAMERA_COLOR: string = globeMarkerColors.camera;
+export const LIVE_CAMERA_COLOR: string = globeMarkerColors.liveCamera;
 export const SELECTED_COLOR: string = globeMarkerColors.selected;
+
+/** How many pixels larger than a plain camera dot a camera with live video is drawn. */
+export const LIVE_CAMERA_EXTRA_PX = 3;
+
+/** Whether the agency publishes live video for this camera (the panel then offers "Watch live video"). */
+export function cameraHasLiveVideo(camera: Pick<PublicCamera, "liveVideoUrl">): boolean {
+  return typeof camera.liveVideoUrl === "string" && camera.liveVideoUrl.length > 0;
+}
+
+/** The marker colour for a camera: pink when it has live video, the usual mint when it is a picture only. */
+export function cameraMarkerColor(camera: Pick<PublicCamera, "liveVideoUrl">): string {
+  return cameraHasLiveVideo(camera) ? LIVE_CAMERA_COLOR : CAMERA_COLOR;
+}
 
 /** The faint ring drawn around a heat detection that has a camera nearby (a shape cue as well as a colour). */
 export const FIRE_WITH_CAMERA_RING: string = globeFireWithCameraRing;

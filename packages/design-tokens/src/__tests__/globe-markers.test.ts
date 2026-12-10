@@ -71,7 +71,7 @@ const deltaE = (a: Rgb, b: Rgb) => {
   return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
 };
 
-/** The lowest figure the shipped palette scores is about 30 (heat vs selected, red-green blind); keep a margin. */
+/** The lowest figure the shipped palette scores is about 28 (live camera vs heat, blue-yellow blind); keep a margin. */
 const MIN_DELTA_E = 25;
 
 test("Globe markers: every pair of marker colours is clearly different, for every kind of vision", () => {

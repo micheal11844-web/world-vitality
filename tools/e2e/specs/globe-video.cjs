@@ -110,6 +110,37 @@ async function runVariant(browser, variant, ok) {
   });
   await page.waitForTimeout(1000);
 
+  // ---- the legend tells cameras with live video from picture-only ones by colour ----
+  const infoCard = byId("globe-full-info-card");
+  if (!(await infoCard.isVisible().catch(() => false))) await byId("globe-full-info").click();
+  const liveLegend = byId("globe-legend-live-camera");
+  await liveLegend.waitFor({ timeout: 10000 });
+  const liveSwatch = await liveLegend.evaluate((el) => {
+    const dot = el.querySelector("[aria-hidden=true]");
+    const s = dot ? getComputedStyle(dot) : null;
+    return s ? { background: s.backgroundColor, width: s.width } : null;
+  });
+  check(
+    "the legend has a pink, slightly larger entry for a public camera with live video",
+    liveSwatch !== null &&
+      liveSwatch.background === "rgb(220, 79, 160)" &&
+      liveSwatch.width === "13px",
+    JSON.stringify(liveSwatch),
+  );
+  const legendColors = await infoCard
+    .locator("span[aria-hidden=true]")
+    .evaluateAll((dots) => dots.map((d) => getComputedStyle(d).backgroundColor));
+  check(
+    "and still the mint entry for a picture-only camera",
+    legendColors.includes("rgb(77, 255, 201)"),
+    JSON.stringify(legendColors),
+  );
+  check(
+    "the legend entry says 'live video'",
+    /live video/i.test((await liveLegend.innerText()).trim()),
+    (await liveLegend.innerText()).trim(),
+  );
+
   // ---- a camera with live video ----
   await openCamera(/Sunset Blvd/);
   check("its panel offers 'Watch live video'", await watchBtn.isVisible());

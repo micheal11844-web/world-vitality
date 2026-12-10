@@ -39,6 +39,8 @@ import {
   FIRE_WITH_CAMERA_RING,
   FIRE_WITH_CAMERA_RING_EXTRA_PX,
   FLOOD_COLOR,
+  LIVE_CAMERA_COLOR,
+  cameraHasLiveVideo,
   fireHasCamera,
   type GlobeFire,
   type GlobeFlood,
@@ -504,6 +506,14 @@ export function GlobeShell({
           )}
           {floods.length > 0 && <LegendDot color={FLOOD_COLOR} label={t("globe.legend.flood")} />}
           <LegendDot color={CAMERA_COLOR} label={t("globe.legend.camera")} />
+          {cameras.some(cameraHasLiveVideo) && (
+            <LegendDot
+              color={LIVE_CAMERA_COLOR}
+              large
+              label={t("globe.legend.liveCamera")}
+              testId="globe-legend-live-camera"
+            />
+          )}
           <a
             href="/sources"
             target="_blank"
@@ -712,12 +722,15 @@ function LegendDot({
   color,
   label,
   ring = false,
+  large = false,
   testId,
 }: {
   color: string;
   label: string;
   /** The faint ring a heat detection with a camera nearby has on the map. */
   ring?: boolean;
+  /** A camera with live video is a little larger on the map, so its swatch is too. */
+  large?: boolean;
   testId?: string;
 }) {
   return (
@@ -730,8 +743,8 @@ function LegendDot({
         style={{
           // Room for the ring, so the legend rows keep their spacing.
           margin: ring ? FIRE_WITH_CAMERA_RING_EXTRA_PX / 2 : undefined,
-          width: 10,
-          height: 10,
+          width: large ? 13 : 10,
+          height: large ? 13 : 10,
           borderRadius: "50%",
           background: color,
           border: "1.5px solid #fff",

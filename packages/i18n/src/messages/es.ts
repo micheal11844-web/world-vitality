@@ -1387,9 +1387,11 @@ export const es: Messages = {
   "globe.watch.failed": "No se pudieron cargar ahora las detecciones de incendios ni las cámaras.",
   "globe.legend.fire": "Detección de calor por satélite",
   "globe.legend.camera": "Cámara pública",
+  "globe.legend.liveCamera": "Cámara pública con vídeo en directo",
   "globe.legend.fireWithCamera": "Detección de calor con una cámara pública cerca",
   "globe.marker.fire": "Detección de calor por satélite en {latitude}, {longitude}",
   "globe.marker.camera": "Cámara pública: {name}",
+  "globe.marker.liveCamera": "Cámara pública con vídeo en directo: {name}",
   "globe.marker.fireWithCamera":
     "Detección de calor por satélite en {latitude}, {longitude}, con {cameras, plural, one {# cámara pública} other {# cámaras públicas}} cerca",
   "globe.panel.label": "Detalles",

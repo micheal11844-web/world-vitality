@@ -1651,6 +1651,11 @@ the host and cover the failure paths. **Revisit when:** the first real test on a
 (then link out, or switch off); Caltrans or another agency asks for video to stop; another agency publishes an open video
 feed. **Rollback:** set `GLOBE_LIVE_VIDEO=off`, or revert the change.
 
+**Update (10 Dec 2026):** the owner tried live video and reported that it works well, so the host does let
+pages play its video in at least the browser or app tried; the question of Caltrans' written conditions of use is still open. At the
+owner's suggestion a camera with live video now has a colour of its own on the map (a rose-pink, a little larger than a plain
+camera, with its own legend entry), so people can find the ones that stream; no behaviour of the video itself changed.
+
 ## Decision #042 — The Windows and Mac app can keep running in the tray and show alerts with the window closed (opt-in, no bridge)
 
 **Date:** 2026-12-07 · **Build plan:** v143 · **Runbook:** `docs/runbooks/native-apps.md`, "Alerts with the window closed"

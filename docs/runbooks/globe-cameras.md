@@ -193,8 +193,19 @@ How it works:
   the server stops handing out video addresses, so no button appears and the page
   makes no request to the video host. Remove it to turn video back on. Use this if
   Caltrans asks for video to stop, or the host starts misbehaving.
-- The text is `globe.panel.camera.live*` and `stillBadgeLive` / `stillNoteLive` in the
-  five catalogs.
+- **On the map, a camera with live video has its own colour (v147).** A rose-pink dot, three
+  pixels larger than a plain camera (so it does not rest on colour alone), drawn over the mint
+  picture-only cameras, on the 3D globe and on the flat map (whose buttons are named "Public
+  camera with live video: <name>" and carry `data-live-video="true"`). The legend gets a
+  matching "Public camera with live video" entry, shown only when a camera in view has video.
+  When the map has to thin out cameras (one per 5 km square, and a limit per agency),
+  `thinCameras` keeps the cameras with video first, so they are not the ones dropped. The
+  colour is `globeMarkerColors.liveCamera` (`packages/design-tokens/src/globe-markers.ts`);
+  `pnpm test` checks it stays clearly apart from the other marker colours for colour-blind
+  viewers. With `GLOBE_LIVE_VIDEO=off` no camera has a video address, so every camera is mint
+  again and the legend entry disappears.
+- The text is `globe.panel.camera.live*`, `globe.legend.liveCamera`, `globe.marker.liveCamera`
+  and `stillBadgeLive` / `stillNoteLive` in the five catalogs.
 
 What has and has not been tried:
 
@@ -323,7 +334,7 @@ The build environment has no access to these agencies' servers, so:
 - Change the search radius for "cameras nearby": `NEARBY_CAMERA_RADIUS_KM`. It also decides which
   heat detections are purple (`fireHasCamera` in `apps/web/app/globe/globe-types.ts`).
 - Change a marker colour: `globeMarkerColors` in `packages/design-tokens/src/globe-markers.ts`
-  (the ring is `globeFireWithCameraRing`, the same purple made see-through; its size is
+  (`liveCamera` is the pink of a camera with live video; the ring is `globeFireWithCameraRing`, the same purple made see-through; its size is
   `FIRE_WITH_CAMERA_RING_EXTRA_PX`). `pnpm test` checks that no two marker colours get close
   for normal vision, red-green or blue-yellow colour blindness, so a weak choice fails the
   test. The words are `globe.legend.fireWithCamera`, `globe.marker.fireWithCamera` and
